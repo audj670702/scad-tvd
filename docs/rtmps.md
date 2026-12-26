@@ -55,7 +55,7 @@ Verificada contra Hostinger hPanel y registro DNS A de `tvdigital.scad.mx`: `179
 
 ## Adaptación EO, protocolo v2 (25-12-2026 CDMX)
 
-**Estado (26-12-2026 CDMX):** los cuatro archivos de Wix están integrados como borrador guardado, verificados tras reapertura contra GitHub. El trabajador v1.1 está preparado en GitHub, aún no instalado en el VPS activo. El módulo sigue bloqueado por `RTMPS_MOTOR_VALIDADO=false`. No emitir, publicar, reiniciar el servicio ni cambiar el interruptor sin autorización y pruebas operativas.
+**Estado de preparación (histórico, 26-12-2026 CDMX):** los cuatro archivos se guardaron y verificaron como borrador Wix. La publicación y despliegue posterior se registran en la sección final. El interruptor sigue en falso hasta validar una emisión real.
 
 | Fuente | Versión en GitHub | Estado verificado actual |
 |---|---|---|
@@ -74,3 +74,21 @@ Verificada contra Hostinger hPanel y registro DNS A de `tvdigital.scad.mx`: `179
 1. Los cuatro archivos ya se aplicaron y releyeron como borrador Wix; se contrastaron huellas normalizadas LF contra GitHub. HTML v0.3.45 visible en el editor y contenido completo de 391065 caracteres nuevamente leído. Velo y ambos backends recuperados tras reabrir editor. No se ejecutó compilación completa Wix, publicación ni prueba de usuario autenticado. Mantener interruptor falso. Próximo: validar compilación; con autorización, publicar el código compatible, verificar señal principal y contrato v1.
 2. Preparar secreto dedicado por mecanismo seguro y configuración v2, conservar copia rollback v1 y confirmar ausencia de salidas históricas activas. Con autorización, instalar el trabajador en VPS 85 y reiniciar únicamente el servicio de salidas. Nunca tocar el VPS 63 ni reiniciar la señal principal.
 3. Autorizar prueba con EO y canal digital propio, destino/clave de prueba configurados de forma protegida. Verificar arranque, recepción externa, estado, parada, expiración y continuidad HLS/parrilla. No abrir compra comercial hasta validación funcional del motor y autorización de publicación.
+
+
+## Despliegue controlado autorizado (26-12-2026 CDMX, ~09:50)
+
+**Estado actual:** Wix publicado, trabajador v1.1 instalado y activo en VPS 85 con protocolo 2. Puesta a punto técnica validada sin emitir externamente. `RTMPS_MOTOR_VALIDADO=false` permanece sin cambio; el complemento no admite contratación ni inicio de salida todavía.
+
+- Wix Studio: vista previa autenticada como administrador, EO Canal Foro CX, CH02; HTML 0.3.45, Velo 0.2.22, backend Panel 2.7.16 y Salidas 1.1.0. La consola anunció ejecución de masterPage y Panel_TVD_EO, sin errores observados; en Complementos, tarjeta TVD Salida RTMPS mostró «Pendiente de validar el motor RTMPS». Publicación autorizada mediante API oficial (HTTP 200). Revisión en URL pública https://www.scad.mx/panel-tvd-eo: acceso Foro CX y CH02 correctos, versión 0.3.45 y tarjeta bloqueada visibles. No se ejecutó compra ni se registró una orden.
+- Hostinger: srv2056985, KVM 2, 179.236.73.245. Antes del cambio versión v1.0 y unidad coincidían con las huellas registradas; servicio activo, cero procesos hijos. GET histórico HTTP 200, dos destinos históricos, cero activos; revinculación de credenciales existente innecesaria. Se comprobó de nuevo justo antes de intervenir que no hubiese salidas activas.
+- Se respaldó el trabajador y unidad histórica en `/root/tvd-rtmps-v1.1.ZKabQb/` (archivos `cfcx-salidas.v1.0` y `cfcx-salidas.service.v1.0`), SHA-256 histórico comprobado. Trabajador v1.1 de GitHub: blob `d4b37556fb6c8598dd1cd5002db1ca0f528f1b0a`, SHA-256 `5ebf519e3e8fb1ea66d9e44b04e5b42032e0e8eb771c14688be2a390e97b5f84`, 19773 bytes, sintaxis Python AST validada antes de instalar. Hash efectivo del archivo instalado coincide.
+- Se creó un secreto dedicado aleatorio `TVD_RTMPS_MOTOR_TOKEN` mediante Wix Secrets Manager; se configuró exclusivamente en `/etc/cfcx/rtmps-eo.env` (root:root, 0600), junto con `TVD_RTMPS_PROTOCOLO=2`, mediante entrada sin eco. No se modificó `/etc/cfcx/cfcx.env`. Se retiró la copia temporal del secreto tras comprobar que coincidía; valor no registrado en GitHub ni documentación. Se añadió [drop-in de systemd](../vps/etc/systemd/system/cfcx-salidas.service.d/90-tvd-rtmps-eo.conf) sólo para el servicio de salidas. Unidad original intacta.
+- Preflight en servidor con credencial v2: HTTP 200, ok=true, protocolo 2, habilitado=false, 0 salidas; legado HTTP 200, ok=true, 2 salidas; credencial inválida ok=false, 0 salidas. Tras sustituir el trabajador y reiniciar sólo `cfcx-salidas.service`, estado active/running, PID 2886355, NRestarts=0. Se ejecutó una sonda de sólo lectura del código instalado con usuario cfcx y el entorno efectivo: protocolo 2, bloqueado, cero salidas; cero procesos hijos.
+- Continuidad verificada antes/después: HLS CH02 HTTP 200, manifiesto maestro correcto, playlist de medios HTTP 200 con 7 segmentos; MediaMTX PID 701 y `cfcx-motor-prueba.service` (Liquidsoap) PID 2884173 se conservaron activos sin reinicio, así como las demás unidades no intervenidas. No se intervino VPS 63 ni se modificó parrilla. La comprobación de HLS no demuestra por sí sola recepción audiovisual en destino externo.
+
+### Reversión local si fuera necesaria
+No necesaria al cierre. Restaurar copia v1.0 desde la ruta de respaldo, retirar únicamente el drop-in 90-tvd-rtmps-eo.conf y el archivo de entorno dedicado (preservar la credencial en el almacén autorizado si se mantiene el desarrollo), daemon-reload y restart únicamente cfcx-salidas.service. No tocar los otros servicios ni publicar cambios adicionales sin autorización.
+
+### Pendiente operativo
+Prueba de emisión controlada con EO/canal digital propio, destino de prueba y clave ingresada por mecanismo protegido. Definir autorización puntual para prueba (sin desbloquear compra general ni permitir otras EOs), comprobar que el proveedor recibe audio/video, que el estado, fin y revocación funcionan y que HLS sigue operativo. Requerir autorización explícita para habilitar el complemento comercial después de probarlo.
