@@ -3,7 +3,8 @@ import { crearGestionCargaDrive } from 'backend/tvdDriveCarga';
 import { sysDriveEstado, sysDriveAsegurarCarpeta, sysDriveCrearSesionCarga, sysDriveInfoArchivo } from 'backend/sysGoogleDrive';
 import { leerProgramacion, guardarProgramacion, prepararCompraProgramacion, vincularCompraProgramacion, recuperarCompraProgramacion, agregarDisponibilidadProgramacion } from 'backend/tvdProgramacion';
 import { ejecutarSuperposiciones, agregarSuperposicionesPublicas } from 'backend/tvdSuperposiciones';
-// TV DIGITAL · backend/tvdPanel.web.js · v2.7.14-canales-comerciales
+// TV DIGITAL · backend/tvdPanel.web.js · v2.7.15-rtmps-comercial-borrador
+// v2.7.15: complemento RTMPS, exclusivo de canales VPS propios; motor aún no habilitado.
 // v2.7.13: disponibilidad de Programación pública en el monitor autenticado.
 // v2.7.4: informa el total de playlists disponibles en YouTube.
 // v2.7.3: precisión de tipos en contratos de Wix y solicitudes EO.
@@ -1283,10 +1284,11 @@ const gestionDriveTvd = crearGestionCargaDrive({
 });
 
 export const tvdEOEjecutar=webMethod(Permissions.SiteMember,async(/** @type {{codigoEO?:string,metodo?:string,args?:any[]}} */ {codigoEO,metodo,args=[]}={})=>{
- const permitidos=['canalesCompraEstado','canalesCompraPreparar','superposicionesCompraEstado','superposicionesCompraPreparar','superposicionesEstado','superposicionesGuardar','superposicionesAplicar','driveEstado','driveIniciarCarga','driveConfirmarCarga','programacionCompraEstado','programacionEstado','programacionGuardar','programacionCompraPreparar','programacionCompraVincular','audienciaEstado','audienciaCompraPreparar','audienciaCompraVincular','catalogoEstado','catalogoCompraPreparar','catalogoCompraVincular','catalogoYTIniciar','catalogoYTCompletar','catalogoYTDesconectar','catalogoExplorar','catalogoImportar','catalogoActualizar','catalogoEliminar','catalogoEnviar','destinosCanal','guardarGestionCanal','registrarAudiencia','recepcionCanal','guardarLogotipo','audiencia','asignarPlaylistCanal','monitor','canales','parrilla','playlists','elementos','catalogo','guardarFila','guardarParrillaBorrador','reordenarFilas','cambiarActiva','eliminarFila','transmitirAhora','guardarPlaylist','eliminarPlaylist','guardarElemento','cambiarEstadoElemento','eliminarElemento','reordenarElementos'];
+ const permitidos=['rtmpsCompraEstado','rtmpsCompraPreparar','rtmpsCompraVincular','rtmpsEstado','canalesCompraEstado','canalesCompraPreparar','superposicionesCompraEstado','superposicionesCompraPreparar','superposicionesEstado','superposicionesGuardar','superposicionesAplicar','driveEstado','driveIniciarCarga','driveConfirmarCarga','programacionCompraEstado','programacionEstado','programacionGuardar','programacionCompraPreparar','programacionCompraVincular','audienciaEstado','audienciaCompraPreparar','audienciaCompraVincular','catalogoEstado','catalogoCompraPreparar','catalogoCompraVincular','catalogoYTIniciar','catalogoYTCompletar','catalogoYTDesconectar','catalogoExplorar','catalogoImportar','catalogoActualizar','catalogoEliminar','catalogoEnviar','destinosCanal','guardarGestionCanal','registrarAudiencia','recepcionCanal','guardarLogotipo','audiencia','asignarPlaylistCanal','monitor','canales','parrilla','playlists','elementos','catalogo','guardarFila','guardarParrillaBorrador','reordenarFilas','cambiarActiva','eliminarFila','transmitirAhora','guardarPlaylist','eliminarPlaylist','guardarElemento','cambiarEstadoElemento','eliminarElemento','reordenarElementos'];
  if(!permitidos.includes(metodo)||!Array.isArray(args)||args.length>3)throw new Error('METODO_NO_PERMITIDO');
  const c=await resolverEO(codigoEO);if(!c.vigente)throw new Error('SUSCRIPCION_NO_VIGENTE');
  const contexto=c.eo.codigoContexto;
+ if(metodo.startsWith('rtmps'))return rtmpsEjecutar(c,metodo,args);
  if(metodo==='canalesCompraEstado')return tvdCanalesCompraEstado(c);
  if(metodo==='canalesCompraPreparar'){try{return {...await tvdPrepararCompraCanal(c,typeof args[0]==='string'?args[0]:''),ok:true};}catch(e){console.warn('TVD Canales compra',e?.message);return {ok:false,codigo:e?.codigoTVD||'CANALES_COMPRA_NO_VERIFICADA'};}}
  if(metodo.startsWith('superposiciones'))return ejecutarSuperposiciones(c,metodo,args[0]);
@@ -1703,4 +1705,117 @@ async function audRecuperarCompra(c){
  const candidatos=[];for(const o of await audOrdenes(c.admin.memberId)){if(audActiva(o)&&catFecha(o._createdDate||o.createdDate)>=catFecha(cfg.compraDesde)-60000&&!await catGet(AUD_SUS,o._id||o.id))candidatos.push(o);}
  if(candidatos.length===1){const o=candidatos[0];try{await wixData.insert(AUD_SUS,{_id:o._id||o.id,eoId:c.eo._id,buyerMemberId:c.admin.memberId,planId:AUD_PLAN,vinculadoEn:new Date()},ESCRITURA);}catch(e){const link=await catGet(AUD_SUS,o._id||o.id);if(link?.eoId!==c.eo._id)throw e;}await audGuardarConfig(c,{compraToken:'',compraMemberId:'',compraDesde:null});}
  return audEstado(c);
+}
+
+// TVD Salida RTMPS · v0.1.0 · adaptación EO del módulo histórico.
+// El motor existente todavía debe confirmar el contrato multicanal y su autorización.
+// No ofrecer la compra ni permitir activación hasta validar CMS + VPS + interfaz.
+const RTMPS_MOTOR_VALIDADO=false;
+const RTMPS_PLAN='7c0946c4-9d61-4668-9058-2c195a1c556d';
+const RTMPS_CONFIG='TVD_RtmpsConfig',RTMPS_SUS='TVD_RtmpsSuscripciones';
+async function rtmpsCanales(c){
+ const canales=await listarEOAuth(wixData.query(COL.CANALES).eq('enteOperador',c.eo.codigoContexto).eq('tipo','VPS'));
+ const propios=[];
+ for(const canal of canales){
+  if(canal.codigo==='CH00'||!canal._id)continue;
+  if(canal.tvdContratoCanal&&!await tvdCanalComercialDisponible(canal))continue;
+  propios.push(canal);
+ }
+ return propios;
+}
+function rtmpsActiva(o){
+ const ahora=Date.now();
+ return o?.planId===RTMPS_PLAN&&o.status==='ACTIVE'&&(!o.startDate||catFecha(o.startDate)<=ahora)&&(!o.endDate||catFecha(o.endDate)>ahora);
+}
+async function rtmpsOrdenes(memberId){
+ /** @type {TVDOrdenPricing[]} */
+ const out=[];
+ for(let offset=0;offset<10000;offset+=50){
+  const r=await tvdConsultarOrdenesPricing(memberId,RTMPS_PLAN,offset);
+  if(!Array.isArray(r?.orders))throw Error('SUSCRIPCION_RTMPS_NO_VERIFICADA');
+  out.push(...r.orders.filter(o=>o.buyer?.memberId===memberId&&o.planId===RTMPS_PLAN));
+  if(r.orders.length<50)return out;
+ }
+ throw Error('CONSULTA_RTMPS_INCOMPLETA');
+}
+async function rtmpsAcceso(c){
+ const enlaces=await listarEOAuth(wixData.query(RTMPS_SUS).eq('eoId',c.eo._id).eq('planId',RTMPS_PLAN));
+ for(const miembro of [...new Set(enlaces.map(x=>x.buyerMemberId).filter(Boolean))]){
+  for(const o of await rtmpsOrdenes(miembro)){
+   if(rtmpsActiva(o)&&enlaces.some(e=>e._id===(o._id||o.id)&&e.buyerMemberId===miembro))
+    return {habilitado:true,contratado:true,estado:o.autoRenewCanceled?'Cancelación al finalizar vigencia':'Vigente',hasta:o.endDate||null};
+  }
+ }
+ return {habilitado:false,contratado:enlaces.length>0,estado:enlaces.length?'Sin vigencia':'Sin contratar',hasta:null};
+}
+async function rtmpsGuardarCompra(c,cambios){
+ const actual=await catGet(RTMPS_CONFIG,c.eo._id);
+ return wixData.save(RTMPS_CONFIG,{...actual,_id:c.eo._id,eoId:c.eo._id,...cambios},ESCRITURA);
+}
+async function rtmpsEstado(c,canales){
+ const info={planId:RTMPS_PLAN,elegible:canales.length>0,motorValidado:RTMPS_MOTOR_VALIDADO,
+  canales:canales.map(x=>({codigo:x.codigo,nombre:x.nombre||x.codigo})),
+  destinos:Object.keys(DESTINOS).map(d=>({destino:d,nombre:DESTINOS[d].nombre,topeSeg:DESTINOS[d].topeSeg}))};
+ if(!canales.length)return {...info,habilitado:false,puedeComprar:false,contratado:false,estado:'Requiere canal digital propio'};
+ if(!RTMPS_MOTOR_VALIDADO)return {...info,habilitado:false,puedeComprar:false,contratado:false,estado:'Pendiente de validar el motor RTMPS'};
+ const a=await rtmpsAcceso(c);
+ return {...info,...a,puedeComprar:c.rol==='ADM_PRINCIPAL'&&!a.habilitado};
+}
+async function rtmpsPreparar(c,canales){
+ if(c.rol!=='ADM_PRINCIPAL')throw Error('SOLO_ADMINISTRADOR_PRINCIPAL');
+ if(!canales.length)throw Error('CANAL_DIGITAL_PROPIO_REQUERIDO');
+ if(!RTMPS_MOTOR_VALIDADO)throw Error('MOTOR_RTMPS_NO_VALIDADO');
+ if((await rtmpsAcceso(c)).habilitado)throw Error('COMPLEMENTO_YA_CONTRATADO');
+ const miembro=c.admin.memberId;
+ const pendientes=await listarEOAuth(wixData.query(RTMPS_CONFIG).eq('compraMemberId',miembro));
+ if(pendientes.some(x=>x._id!==c.eo._id&&x.compraToken&&Date.now()-catFecha(x.compraDesde)<86400000))
+  throw Error('COMPRA_PENDIENTE_EN_OTRA_CUENTA');
+ const token=catCrypto.randomBytes(32).toString('hex');
+ await rtmpsGuardarCompra(c,{compraMemberId:miembro,compraToken:catCrypto.createHash('sha256').update(token).digest('hex'),compraDesde:new Date()});
+ return {planId:RTMPS_PLAN,token};
+}
+async function rtmpsVincular(c,canales,d){
+ if(c.rol!=='ADM_PRINCIPAL'||!canales.length||!RTMPS_MOTOR_VALIDADO)throw Error('COMPRA_RTMPS_NO_DISPONIBLE');
+ const oid=typeof d?.orderId==='string'?d.orderId.trim():'';
+ if(!oid||oid.length>100)throw Error('ORDEN_REQUERIDA');
+ const cfg=await catGet(RTMPS_CONFIG,c.eo._id),prev=await catGet(RTMPS_SUS,oid);
+ if(prev){if(prev.eoId!==c.eo._id||prev.buyerMemberId!==c.admin.memberId||prev.planId!==RTMPS_PLAN)throw Error('ORDEN_VINCULADA_A_OTRA_CUENTA');return rtmpsEstado(c,canales);}
+ const hash=catCrypto.createHash('sha256').update(String(d?.token||'')).digest('hex');
+ if(!cfg||cfg.compraMemberId!==c.admin.memberId||hash!==cfg.compraToken||!cfg.compraDesde||Date.now()-catFecha(cfg.compraDesde)>86400000)
+  throw Error('SESION_COMPRA_VENCIDA');
+ const o=(await rtmpsOrdenes(c.admin.memberId)).find(x=>(x._id||x.id)===oid);
+ if(!o||!rtmpsActiva(o)||catFecha(o._createdDate||o.createdDate)<catFecha(cfg.compraDesde)-60000)
+  throw Error('ORDEN_RTMPS_NO_VERIFICADA');
+ try{await wixData.insert(RTMPS_SUS,{_id:oid,eoId:c.eo._id,buyerMemberId:c.admin.memberId,planId:RTMPS_PLAN,vinculadoEn:new Date()},ESCRITURA);}
+ catch(e){const link=await catGet(RTMPS_SUS,oid);if(!link||link.eoId!==c.eo._id||link.buyerMemberId!==c.admin.memberId||link.planId!==RTMPS_PLAN)throw e;}
+ await rtmpsGuardarCompra(c,{compraToken:'',compraMemberId:'',compraDesde:null});
+ return rtmpsEstado(c,canales);
+}
+async function rtmpsRecuperar(c,canales){
+ if(!canales.length||!RTMPS_MOTOR_VALIDADO||c.rol!=='ADM_PRINCIPAL'||(await rtmpsAcceso(c)).habilitado)return rtmpsEstado(c,canales);
+ const cfg=await catGet(RTMPS_CONFIG,c.eo._id);
+ if(!cfg?.compraToken||cfg.compraMemberId!==c.admin.memberId||!cfg.compraDesde||Date.now()-catFecha(cfg.compraDesde)>=86400000)return rtmpsEstado(c,canales);
+ const pendientes=await listarEOAuth(wixData.query(RTMPS_CONFIG).eq('compraMemberId',c.admin.memberId));
+ if(pendientes.filter(x=>x.compraToken&&x.compraDesde&&Date.now()-catFecha(x.compraDesde)<86400000).length!==1)return rtmpsEstado(c,canales);
+ const candidatos=[];
+ for(const o of await rtmpsOrdenes(c.admin.memberId)){
+  const oid=o._id||o.id;
+  if(oid&&rtmpsActiva(o)&&catFecha(o._createdDate||o.createdDate)>=catFecha(cfg.compraDesde)-60000&&!await catGet(RTMPS_SUS,oid))candidatos.push(o);
+ }
+ if(candidatos.length===1){
+  const oid=candidatos[0]._id||candidatos[0].id;
+  try{await wixData.insert(RTMPS_SUS,{_id:oid,eoId:c.eo._id,buyerMemberId:c.admin.memberId,planId:RTMPS_PLAN,vinculadoEn:new Date()},ESCRITURA);}
+  catch(e){const link=await catGet(RTMPS_SUS,oid);if(!link||link.eoId!==c.eo._id||link.buyerMemberId!==c.admin.memberId||link.planId!==RTMPS_PLAN)throw e;}
+  await rtmpsGuardarCompra(c,{compraToken:'',compraMemberId:'',compraDesde:null});
+ }
+ return rtmpsEstado(c,canales);
+}
+async function rtmpsEjecutar(c,metodo,args){
+ if(!c.vigente||!c.eo?._id)throw Error('SUSCRIPCION_NO_VIGENTE');
+ const canales=await rtmpsCanales(c);
+ if(metodo==='rtmpsCompraEstado')return rtmpsRecuperar(c,canales);
+ if(metodo==='rtmpsCompraPreparar')return rtmpsPreparar(c,canales);
+ if(metodo==='rtmpsCompraVincular')return rtmpsVincular(c,canales,args[0]);
+ if(metodo==='rtmpsEstado')return rtmpsEstado(c,canales);
+ throw Error('METODO_RTMPS_NO_PERMITIDO');
 }
