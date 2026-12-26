@@ -3,7 +3,8 @@ import { crearGestionCargaDrive } from 'backend/tvdDriveCarga';
 import { sysDriveEstado, sysDriveAsegurarCarpeta, sysDriveCrearSesionCarga, sysDriveInfoArchivo } from 'backend/sysGoogleDrive';
 import { leerProgramacion, guardarProgramacion, prepararCompraProgramacion, vincularCompraProgramacion, recuperarCompraProgramacion, agregarDisponibilidadProgramacion } from 'backend/tvdProgramacion';
 import { ejecutarSuperposiciones, agregarSuperposicionesPublicas } from 'backend/tvdSuperposiciones';
-// TV DIGITAL · backend/tvdPanel.web.js · v2.7.16-rtmps-operativo-borrador
+// TV DIGITAL · backend/tvdPanel.web.js · v2.7.17-rtmps-piloto
+// v2.7.17: tarjeta y operación RTMPS en piloto de Foro CX / CH02.
 // v2.7.16: operaciones RTMPS por EO/canal/destino; motor sigue bloqueado.
 // v2.7.15: complemento RTMPS, exclusivo de canales VPS propios; motor aún no habilitado.
 // v2.7.13: disponibilidad de Programación pública en el monitor autenticado.
@@ -46,7 +47,7 @@ import {
   obtenerEstadoCanal,
   ORIGEN_CICLO, listarCanalesPublicos
 } from 'backend/tvdNucleo';
-import { DESTINOS, MODOS, normalizarDestino, obtenerSalida, guardarRegistro, resumenSalida, evaluarTermino, RTMPS_MOTOR_VALIDADO, RTMPS_PLAN, rtmpsActiva, rtmpsOrdenes, rtmpsAccesoEO, rtmpsCanalElegible, listarSalidasEO, operarSalidaEO } from 'backend/tvdSalidas';
+import { DESTINOS, MODOS, normalizarDestino, obtenerSalida, guardarRegistro, resumenSalida, evaluarTermino, rtmpsMotorHabilitado, RTMPS_PLAN, rtmpsActiva, rtmpsOrdenes, rtmpsAccesoEO, rtmpsCanalElegible, listarSalidasEO, operarSalidaEO } from 'backend/tvdSalidas';
 const COLECCION_ADMIN = 'QTD_Administradores';
 const ESCRITURA = { suppressAuth: true };
 const APP_TVD = 'TVD';
@@ -1709,13 +1710,13 @@ async function audRecuperarCompra(c){
 }
 
 // TVD Salida RTMPS · v0.2.0 · adaptación EO del módulo histórico.
-// La habilitación vive en tvdSalidas.js y sigue en false.
+// La habilitación por EO/canal vive en tvdSalidas.js.
 const RTMPS_CONFIG='TVD_RtmpsConfig',RTMPS_SUS='TVD_RtmpsSuscripciones';
 async function rtmpsCanales(c){
  const canales=await listarEOAuth(wixData.query(COL.CANALES).eq('enteOperador',c.eo.codigoContexto).eq('tipo','VPS'));
  const propios=[];
  for(const canal of canales){
-  if(await rtmpsCanalElegible(canal,c.eo.codigoContexto))propios.push(canal);
+  if(await rtmpsCanalElegible(canal,c.eo.codigoContexto)&&(!rtmpsMotorHabilitado(c.eo)||rtmpsMotorHabilitado(c.eo,canal.codigo)))propios.push(canal);
  }
  return propios;
 }
@@ -1725,18 +1726,18 @@ async function rtmpsGuardarCompra(c,cambios){
  return wixData.save(RTMPS_CONFIG,{...actual,_id:c.eo._id,eoId:c.eo._id,...cambios},ESCRITURA);
 }
 async function rtmpsEstado(c,canales){
- const info={planId:RTMPS_PLAN,elegible:canales.length>0,motorValidado:RTMPS_MOTOR_VALIDADO,
+ const info={planId:RTMPS_PLAN,elegible:canales.length>0,motorValidado:rtmpsMotorHabilitado(c.eo),
   canales:canales.map(x=>({codigo:x.codigo,nombre:x.nombre||x.codigo})),
   destinos:Object.keys(DESTINOS).map(d=>({destino:d,nombre:DESTINOS[d].nombre,topeSeg:DESTINOS[d].topeSeg}))};
  if(!canales.length)return {...info,habilitado:false,puedeComprar:false,contratado:false,estado:'Requiere canal digital propio'};
- if(!RTMPS_MOTOR_VALIDADO)return {...info,habilitado:false,puedeComprar:false,contratado:false,estado:'Pendiente de validar el motor RTMPS'};
+ if(!rtmpsMotorHabilitado(c.eo))return {...info,habilitado:false,puedeComprar:false,contratado:false,estado:'Pendiente de validar el motor RTMPS'};
  const a=await rtmpsAcceso(c);
  return {...info,...a,puedeComprar:c.rol==='ADM_PRINCIPAL'&&!a.habilitado};
 }
 async function rtmpsPreparar(c,canales){
  if(c.rol!=='ADM_PRINCIPAL')throw Error('SOLO_ADMINISTRADOR_PRINCIPAL');
  if(!canales.length)throw Error('CANAL_DIGITAL_PROPIO_REQUERIDO');
- if(!RTMPS_MOTOR_VALIDADO)throw Error('MOTOR_RTMPS_NO_VALIDADO');
+ if(!rtmpsMotorHabilitado(c.eo))throw Error('MOTOR_RTMPS_NO_VALIDADO');
  if((await rtmpsAcceso(c)).habilitado)throw Error('COMPLEMENTO_YA_CONTRATADO');
  const miembro=c.admin.memberId;
  const pendientes=await listarEOAuth(wixData.query(RTMPS_CONFIG).eq('compraMemberId',miembro));
@@ -1747,7 +1748,7 @@ async function rtmpsPreparar(c,canales){
  return {planId:RTMPS_PLAN,token};
 }
 async function rtmpsVincular(c,canales,d){
- if(c.rol!=='ADM_PRINCIPAL'||!canales.length||!RTMPS_MOTOR_VALIDADO)throw Error('COMPRA_RTMPS_NO_DISPONIBLE');
+ if(c.rol!=='ADM_PRINCIPAL'||!canales.length||!rtmpsMotorHabilitado(c.eo))throw Error('COMPRA_RTMPS_NO_DISPONIBLE');
  const oid=typeof d?.orderId==='string'?d.orderId.trim():'';
  if(!oid||oid.length>100)throw Error('ORDEN_REQUERIDA');
  const cfg=await catGet(RTMPS_CONFIG,c.eo._id),prev=await catGet(RTMPS_SUS,oid);
@@ -1764,7 +1765,7 @@ async function rtmpsVincular(c,canales,d){
  return rtmpsEstado(c,canales);
 }
 async function rtmpsRecuperar(c,canales){
- if(!canales.length||!RTMPS_MOTOR_VALIDADO||c.rol!=='ADM_PRINCIPAL'||(await rtmpsAcceso(c)).habilitado)return rtmpsEstado(c,canales);
+ if(!canales.length||!rtmpsMotorHabilitado(c.eo)||c.rol!=='ADM_PRINCIPAL'||(await rtmpsAcceso(c)).habilitado)return rtmpsEstado(c,canales);
  const cfg=await catGet(RTMPS_CONFIG,c.eo._id);
  if(!cfg?.compraToken||cfg.compraMemberId!==c.admin.memberId||!cfg.compraDesde||Date.now()-catFecha(cfg.compraDesde)>=86400000)return rtmpsEstado(c,canales);
  const pendientes=await listarEOAuth(wixData.query(RTMPS_CONFIG).eq('compraMemberId',c.admin.memberId));
@@ -1790,13 +1791,13 @@ async function rtmpsEjecutar(c,metodo,args){
  if(metodo==='rtmpsCompraVincular')return rtmpsVincular(c,canales,args[0]);
  if(metodo==='rtmpsEstado')return rtmpsEstado(c,canales);
  if(['rtmpsListar','rtmpsGuardar','rtmpsIniciar','rtmpsDetener'].includes(metodo)){
-  if(!RTMPS_MOTOR_VALIDADO)throw Error('MOTOR_RTMPS_NO_VALIDADO');
+  if(!rtmpsMotorHabilitado(c.eo))throw Error('MOTOR_RTMPS_NO_VALIDADO');
   const d=datosEO(args[0]);
   const operacion=async()=>{
    const actual=await resolverEO(c.eo.codigoEO,true);
    if(!actual.vigente||actual.eo._id!==c.eo._id)throw Error('SUSCRIPCION_NO_VIGENTE');
    const canal=await canalEO(actual,d.canalId,true);
-   if(!await rtmpsCanalElegible(canal,actual.eo.codigoContexto))throw Error('CANAL_DIGITAL_PROPIO_REQUERIDO');
+   if(!rtmpsMotorHabilitado(actual.eo,canal.codigo)||!await rtmpsCanalElegible(canal,actual.eo.codigoContexto))throw Error('CANAL_DIGITAL_PROPIO_REQUERIDO');
    if(!(await rtmpsAcceso(actual)).habilitado)throw Error('SUSCRIPCION_RTMPS_NO_VIGENTE');
    if(metodo==='rtmpsListar')return listarSalidasEO(actual.eo._id,canal);
    return operarSalidaEO(actual.eo._id,canal,metodo,d);
