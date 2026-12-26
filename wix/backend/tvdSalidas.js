@@ -1,6 +1,6 @@
 // TV DIGITAL · Panel multicanal
 // backend/tvdSalidas.js
-// Versión 1.1.0 · borrador protocolo EO v2 · Salidas Facebook / YouTube (retransmisión RTMPS)
+// Versión 1.1.1 · piloto protocolo EO v2 · Salidas Facebook / YouTube (retransmisión RTMPS)
 //
 // Mismo esquema que QRO TV (dos salidas fijas: facebook y youtube, ffmpeg -c copy en el VPS),
 // con estos cambios:
@@ -177,8 +177,14 @@ export async function registrarEstadoVps(token, datos = {}) {
 export { normalizarCodigo };
 // ---------------------------------------------------------------- TVD Salida RTMPS · EO · protocolo 2
 // Conserva los métodos históricos arriba. El motor v1 solo puede ver filas sin eoId.
-// No activar hasta publicar y probar el contrato v2 en un destino autorizado.
+// La apertura general requiere validar una transmisión real. Piloto sólo CH02 de Foro CX.
 export const RTMPS_MOTOR_VALIDADO = false;
+const RTMPS_PILOTO_EO = '3381d2ee-1d81-4916-9a49-f99fef6fa41d';
+const RTMPS_PILOTO_CANAL = 'CH02';
+export function rtmpsMotorHabilitado(eo, codigo) {
+  return RTMPS_MOTOR_VALIDADO || !!(RTMPS_PILOTO_EO && eo?._id === RTMPS_PILOTO_EO &&
+    eo.app === 'TVD' && eo.activo === true && (codigo === undefined || codigo === RTMPS_PILOTO_CANAL));
+}
 export const RTMPS_PLAN = '7c0946c4-9d61-4668-9058-2c195a1c556d';
 const SUS = 'TVD_RtmpsSuscripciones', EO = 'SCaD_EO';
 const READ = { ...OPC, suppressAuth: true, consistentRead: true };
@@ -310,6 +316,7 @@ async function exigirCanalEO(eoId, canal) {
   const eo = await uno(EO,eoId), actual=canal?._id?await uno(COL.CANALES,canal._id):null;
   if (!eo || eo.app!=='TVD'||eo.activo!==true||actual?.codigo!==canal?.codigo||
       !await rtmpsCanalElegible(actual,eo.codigoContexto)) fallar('CANAL_NO_AUTORIZADO');
+  if (!rtmpsMotorHabilitado(eo,actual.codigo)) fallar('MOTOR_RTMPS_NO_VALIDADO');
   return actual;
 }
 export async function listarSalidasEO(eoId, canal) {
@@ -317,7 +324,6 @@ export async function listarSalidasEO(eoId, canal) {
   return {canalId:canal.codigo, salidas:await Promise.all(Object.keys(DESTINOS).map(async d=>resumenEO(canal,d,await cfgEO(eoId,canal,d))))};
 }
 export async function operarSalidaEO(eoId, canal, metodo, datos) {
-  if (!RTMPS_MOTOR_VALIDADO) fallar('MOTOR_RTMPS_NO_VALIDADO');
   canal=await exigirCanalEO(eoId,canal);
   const d = normalizarDestino(datos?.destino);
   const s = await cfgEO(eoId,canal,d), ctrl = await aux(CTRL,s);
@@ -390,8 +396,10 @@ async function accesoMotor(eo) {
   return valor;
 }
 async function salidasParaVpsEO() {
-  if (!RTMPS_MOTOR_VALIDADO) return {ok:true,protocolo:2,habilitado:false,leaseSeg:LEASE,salidas:[]};
-  const registros = await listar(wixData.query(COL.SALIDAS).eq('tipoRegistro',CFG));
+  if (!RTMPS_MOTOR_VALIDADO && !RTMPS_PILOTO_EO) return {ok:true,protocolo:2,habilitado:false,leaseSeg:LEASE,salidas:[]};
+  let consulta = wixData.query(COL.SALIDAS).eq('tipoRegistro',CFG);
+  if (!RTMPS_MOTOR_VALIDADO) consulta = consulta.eq('eoId',RTMPS_PILOTO_EO).eq('canalId',RTMPS_PILOTO_CANAL);
+  const registros = await listar(consulta);
   const salidas = [], ahora = new Date();
   for (const s of registros) {
     if (!s.sesionId) continue;
@@ -402,7 +410,7 @@ async function salidasParaVpsEO() {
     if (activa) {
       const eo=await uno(EO,s.eoId);
       canal=await uno(COL.CANALES,s.canalRegistroId);
-      if (!eo || eo.app!=='TVD'||eo.activo!==true||canal?.codigo!==s.canalId||!await rtmpsCanalElegible(canal,eo.codigoContexto)) {
+      if (!eo || eo.app!=='TVD'||eo.activo!==true||canal?.codigo!==s.canalId||!rtmpsMotorHabilitado(eo,canal?.codigo)||!await rtmpsCanalElegible(canal,eo.codigoContexto)) {
         await marcarControl(s,{motivoFin:'CANAL_NO_DISPONIBLE',finalizadaEn:ahora}); activa=false;
       } else {
         let acceso;
@@ -437,6 +445,7 @@ async function registrarEstadoVpsEO(datos) {
   if (datos?.protocolo!==2||typeof datos.id!=='string'||!/^rtmps-[a-f0-9]{32}$/.test(datos.id)) return {ok:false,codigo:'CONTRATO_INVALIDO'};
   const s=await uno(COL.SALIDAS,datos.id);
   if (!s||s.tipoRegistro!==CFG||s.canalId!==datos.canalId||s.destino!==datos.destino||s.sesionId!==datos.sesion) return {ok:false,codigo:'SESION_NO_VIGENTE'};
+  if (!RTMPS_MOTOR_VALIDADO && (s.eoId!==RTMPS_PILOTO_EO||s.canalId!==RTMPS_PILOTO_CANAL)) return {ok:false,codigo:'MOTOR_RTMPS_NO_VALIDADO'};
   if (!ESTADOS_EO.includes(datos.estado)||!ERRORES_EO.includes(datos.error||'')) return {ok:false,codigo:'ESTADO_INVALIDO'};
   const id=auxId(EST,s);
   await wixData.save(COL.SALIDAS,{...contextoRegistro(s,EST,id),estadoVps:datos.estado,errorVps:datos.error||'',
