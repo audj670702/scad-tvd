@@ -10,10 +10,10 @@ Consultar [AGENTS.md](AGENTS.md), las [premisas generales SYS](https://github.co
 
 | Fuente | Versión y estado verificado |
 |---|---|
-| [wix/backend/tvdPanel.web.js](wix/backend/tvdPanel.web.js) | v2.7.16 publicado y verificado el 26-12-2026 (módulo bloqueado hasta prueba de emisión). |
+| [wix/backend/tvdPanel.web.js](wix/backend/tvdPanel.web.js) | v2.7.17 publicado y verificado el 26-12-2026 (piloto Foro CX/CH02; apertura general bloqueada). |
 | [wix/pages/Panel_TVD_EO.js](wix/pages/Panel_TVD_EO.js) | v0.2.22 publicado y verificado el 26-12-2026 (módulo bloqueado hasta prueba de emisión). |
-| [wix/pages/Panel_TVD_EO.html](wix/pages/Panel_TVD_EO.html) | v0.3.45 publicado y verificado el 26-12-2026 (módulo bloqueado hasta prueba de emisión). |
-| [wix/backend/tvdSalidas.js](wix/backend/tvdSalidas.js) | v1.1.0 publicado y verificado el 26-12-2026 (módulo bloqueado hasta prueba de emisión). |
+| [wix/pages/Panel_TVD_EO.html](wix/pages/Panel_TVD_EO.html) | v0.3.45 publicado y verificado el 26-12-2026 (tarjeta habilitada en piloto por backend). |
+| [wix/backend/tvdSalidas.js](wix/backend/tvdSalidas.js) | v1.1.1 publicado y verificado el 26-12-2026 (piloto Foro CX/CH02; apertura general bloqueada). |
 | [wix/backend/tvdSuperposiciones.js](wix/backend/tvdSuperposiciones.js) | v0.1.0: recuperado del editor Wix, referencia del patrón de complementos. |
 | [vps/opt/cfcx/bin/cfcx-salidas](vps/opt/cfcx/bin/cfcx-salidas) | v1.1 instalado y activo en VPS 85, protocolo 2; autenticación comprobada, bloqueo comercial vigente. Fuente v1.0 respaldada. |
 | [vps/etc/systemd/system/cfcx-salidas.service](vps/etc/systemd/system/cfcx-salidas.service) | Unidad systemd exacta del VPS vigente, guardada sin archivos de entorno ni secretos. |
