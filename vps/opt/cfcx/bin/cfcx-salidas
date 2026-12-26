@@ -18,8 +18,12 @@ Configuración (variables de entorno, se toman de /etc/cfcx/cfcx.env):
   CFCX_ALAIRE_TOKEN   clave del canal (la misma que usa el reporte al aire)
   CFCX_RTMP_LOCAL     rtmp://127.0.0.1:1935 (por omisión)
 Solo biblioteca estándar de Python.
+Protocolo EO v2 (v1.1, borrador): habilitar explícitamente TVD_RTMPS_PROTOCOLO=2
+y TVD_RTMPS_MOTOR_TOKEN (secreto independiente de claves de canal).
+Se conserva main() histórico para rollback y no se cambian rutas ni MediaMTX.
 """
 import json
+import re
 import os
 import signal
 import subprocess
@@ -27,6 +31,7 @@ import threading
 import time
 import urllib.parse
 import urllib.request
+import urllib.error
 from collections import deque
 from datetime import datetime, timezone
 
@@ -184,5 +189,298 @@ def main():
         time.sleep(INTERVALO)
 
 
+# ---------------------------------------------------------------- TVD EO · protocolo 2 · v1.1
+# El código histórico main()/Salida queda intacto para el modo v1.
+PROTOCOLO_EO = env("TVD_RTMPS_PROTOCOLO", "1")
+TOKEN_EO = env("TVD_RTMPS_MOTOR_TOKEN")
+# No usar la credencial del canal como credencial global v2.
+MAX_LEASE = 20
+ESTADOS = {"CONECTANDO", "RECONECTANDO", "TRANSMITIENDO", "ERROR", "DETENIDA"}
+ERRORES = {"", "FFMPEG_TERMINO", "FFMPEG_NO_INICIO", "SIN_PROGRESO",
+           "AUTORIZACION_VENCIDA", "CONFIG_INVALIDA"}
+DESTINOS_EO = {"facebook": ({"live-api-s.facebook.com"}, "/rtmp"),
+               "youtube": ({"a.rtmps.youtube.com", "b.rtmps.youtube.com"}, "/live2")}
+
+
+class SinAutorizacion(Exception):
+    pass
+
+
+class SinRedireccion(urllib.request.HTTPRedirectHandler):
+    # No transferir el token de motor a un destino redirigido.
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def pedir_eo(url, datos=None, timeout=8):
+    u = urllib.parse.urlsplit(url)
+    if u.scheme != "https" or not u.hostname or u.username or u.password:
+        raise SinAutorizacion()
+    cuerpo = json.dumps(datos).encode("utf-8") if datos is not None else None
+    req = urllib.request.Request(url, data=cuerpo, method="POST" if cuerpo else "GET",
+        headers={"Accept": "application/json", "Content-Type": "application/json",
+                 "X-TVD-Token": TOKEN_EO, "User-Agent": "cfcx-salidas/1.1-eo"})
+    try:
+        with urllib.request.build_opener(SinRedireccion()).open(req, timeout=timeout) as r:
+            data = json.loads(r.read(1024 * 1024 + 1).decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403):
+            raise SinAutorizacion() from None
+        raise
+    if not isinstance(data, dict):
+        raise ValueError("RESPUESTA_INVALIDA")
+    if data.get("ok") is not True:
+        if data.get("codigo") == "NO_AUTORIZADO":
+            raise SinAutorizacion()
+        raise ValueError("RESPUESTA_INVALIDA")
+    return data
+
+
+def validar_config_eo(cfg):
+    if not isinstance(cfg, dict):
+        return False
+    if (not isinstance(cfg.get("id"), str) or not re.fullmatch(r"rtmps-[a-f0-9]{32}", cfg["id"])
+            or not isinstance(cfg.get("canalId"), str)
+            or not re.fullmatch(r"CH\d{2,}", cfg["canalId"]) or cfg["canalId"] == "CH00"
+            or cfg.get("destino") not in DESTINOS_EO
+            or not isinstance(cfg.get("sesion"), str)
+            or not re.fullmatch(r"[0-9a-f-]{36}", cfg["sesion"])):
+        return False
+    if cfg.get("activa") is not True:
+        return cfg.get("activa") is False
+    try:
+        ruta = cfg["ruta"]
+        if not re.fullmatch(r"[A-Za-z0-9_.\-/]+", ruta) or any(p in ("", ".", "..") for p in ruta.split("/")):
+            return False
+        u = urllib.parse.urlsplit(cfg["url"])
+        hosts, path = DESTINOS_EO[cfg["destino"]]
+        if (u.scheme != "rtmps" or u.hostname not in hosts or u.port not in (None, 443)
+                or u.username or u.password or u.query or u.fragment or u.path.rstrip("/") != path):
+            return False
+        clave = cfg["clave"]
+        if not isinstance(clave, str) or len(clave) > 1500 or not re.fullmatch(r"[A-Za-z0-9._~%-]+(?:\?[A-Za-z0-9._~%&=+-]+)?", clave):
+            return False
+        return datetime.fromisoformat(cfg["venceEn"].replace("Z", "+00:00")).tzinfo is not None
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return False
+
+
+class SalidaEO(Salida):
+    """Misma retransmisión FFmpeg, confinada a un ID de salida y sesión."""
+    def __init__(self, cfg):
+        super().__init__(cfg["destino"])
+        self.id = cfg["id"]
+        self.canal = cfg["canalId"]
+        self.sesion = cfg["sesion"]
+        self.lease = 0.0
+        self.ultimo_reporte = 0.0
+        self.desde = ahora_iso()
+        self.ultimo_progreso = 0.0
+        self.progreso = 0
+        self.inicio_monotono = 0.0
+        self.parado_por_lease = False
+        self.lock_lease = threading.RLock()
+
+    def reportar(self, estado, error=""):
+        if estado not in ESTADOS or error not in ERRORES:
+            estado, error = "ERROR", "CONFIG_INVALIDA"
+        ahora = time.monotonic()
+        cambio = estado != self.estado or error != self.error
+        if not cambio and ahora - self.ultimo_reporte < 15:
+            return
+        if cambio:
+            self.desde = ahora_iso()
+            log(f"{self.canal}/{self.destino}: {estado}" + (f" · {error}" if error else ""))
+        self.estado, self.error = estado, error
+        try:
+            pedir_eo(URL_ESTADO, {"protocolo": 2, "id": self.id, "canalId":self.canal,
+                "destino":self.destino, "sesion":self.sesion, "estado":estado, "error":error, "desde":self.desde})
+            self.ultimo_reporte = ahora
+        except Exception:
+            # No imprimir excepciones, URL, token, clave ni stderr literal.
+            self.ultimo_reporte = ahora - 12
+
+    def _leer_progreso(self, proc):
+        for linea in iter(proc.stdout.readline, b""):
+            if self.proc is not proc:
+                break
+            if linea.startswith(b"out_time_us="):
+                try:
+                    ahora = int(linea.split(b"=", 1)[1].strip())
+                    if ahora > self.progreso:
+                        self.progreso = ahora
+                        self.ultimo_progreso = time.monotonic()
+                except ValueError:
+                    pass
+
+    def iniciar(self, cfg):
+        if time.monotonic() >= self.lease:
+            return
+        # Mismos códecs, MediaMTX local y formato de salida que el módulo histórico.
+        origen = f"{RTMP_LOCAL}/{cfg['ruta']}"
+        destino = f"{cfg['url'].rstrip('/')}/{cfg['clave']}"
+        cmd = [FFMPEG, "-hide_banner", "-loglevel", "error", "-nostdin",
+               "-rw_timeout", "15000000", "-i", origen,
+               "-map", "0:v:0", "-map", "0:a:0?", "-c", "copy", "-f", "flv",
+               "-progress", "pipe:1", "-nostats", destino]
+        self.progreso, self.ultimo_progreso = 0, 0.0
+        try:
+            with self.lock_lease:
+                if not self.lease or time.monotonic() >= self.lease:
+                    return
+                self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                proc = self.proc
+                self.inicio_monotono = time.monotonic()
+                threading.Thread(target=self._leer_progreso, args=(proc,), daemon=True).start()
+        except OSError:
+            self.fallo("FFMPEG_NO_INICIO")
+            return
+        self.reportar("CONECTANDO" if self.reintentos == 0 else "RECONECTANDO")
+
+    def fallo(self, motivo):
+        self.detener()
+        self.reintentos += 1
+        self.proximo = time.monotonic() + min(30, 2 ** min(self.reintentos, 5))
+        self.reportar("RECONECTANDO", motivo)
+
+    def detener(self):
+        with self.lock_lease:
+            super().detener()
+
+    def suspender(self, motivo=""):
+        with self.lock_lease:
+            self.lease = 0.0
+            self.detener()
+            self.firma = None
+            self.reintentos, self.proximo = 0, 0.0
+            self.parado_por_lease = False
+        self.reportar("DETENIDA", motivo)
+
+    def atender(self, cfg):
+        if not validar_config_eo(cfg) or cfg["id"] != self.id or cfg["sesion"] != self.sesion:
+            self.suspender("CONFIG_INVALIDA")
+            return
+        if cfg["activa"] is False:
+            self.suspender()
+            return
+        ahora = time.monotonic()
+        restante = (datetime.fromisoformat(cfg["venceEn"].replace("Z","+00:00")) -
+                    datetime.now(timezone.utc)).total_seconds()
+        with self.lock_lease:
+            self.lease = ahora + max(0.0, min(MAX_LEASE, restante))
+            self.parado_por_lease = False
+        if self.lease <= ahora:
+            self.suspender("AUTORIZACION_VENCIDA")
+            return
+        firma = (cfg["canalId"],cfg["ruta"],cfg["url"],cfg["clave"],cfg["sesion"])
+        if firma != self.firma:
+            self.detener()
+            self.firma, self.reintentos, self.proximo = firma, 0, 0.0
+        if self.proc is not None:
+            if self.proc.poll() is not None:
+                self.fallo("FFMPEG_TERMINO")
+            elif ahora - (self.ultimo_progreso or self.inicio_monotono) > 30:
+                self.fallo("SIN_PROGRESO")
+            elif self.progreso > 0 and ahora - self.ultimo_progreso < 15:
+                self.reintentos = 0
+                self.reportar("TRANSMITIENDO")
+            else:
+                self.reportar("CONECTANDO")
+        if self.proc is None and ahora >= self.proximo:
+            self.iniciar(cfg)
+
+    def apagar_lease(self):
+        # Independiente de GET/POST; no esperar a la red ni registrar claves.
+        with self.lock_lease:
+            if not self.lease or time.monotonic() < self.lease:
+                return
+            self.lease = 0.0
+            proc = self.proc
+            if proc is not None and proc.poll() is None:
+                try:
+                    proc.kill()
+                except ProcessLookupError:
+                    pass
+            self.parado_por_lease = True
+            self.firma = None
+
+    def vigilar_lease(self):
+        self.apagar_lease()
+        if self.parado_por_lease:
+            self.suspender("AUTORIZACION_VENCIDA")
+
+
+def reconciliar_eo(salidas, respuesta):
+    if respuesta.get("protocolo") != 2 or respuesta.get("habilitado") not in (True, False):
+        raise SinAutorizacion()
+    if respuesta["habilitado"] is False:
+        for s in salidas.values():
+            s.suspender("AUTORIZACION_VENCIDA")
+        salidas.clear()
+        return
+    lista = respuesta.get("salidas")
+    if not isinstance(lista, list) or len(lista) > 1000:
+        raise ValueError("RESPUESTA_INVALIDA")
+    cfgs = {}
+    for cfg in lista:
+        if not validar_config_eo(cfg) or cfg["id"] in cfgs:
+            raise ValueError("RESPUESTA_INVALIDA")
+        cfgs[cfg["id"]] = cfg
+    # Detener salidas ausentes y sesiones anteriores antes de iniciar nuevas.
+    for id_, s in list(salidas.items()):
+        cfg = cfgs.get(id_)
+        if cfg is None or cfg["sesion"] != s.sesion or cfg["canalId"] != s.canal or cfg["destino"] != s.destino:
+            s.suspender("AUTORIZACION_VENCIDA")
+            del salidas[id_]
+    for id_, cfg in cfgs.items():
+        if id_ not in salidas:
+            salidas[id_] = SalidaEO(cfg)
+        salidas[id_].atender(cfg)
+
+
+def main_eo():
+    if len(TOKEN_EO) < 32 or not URL_SALIDAS or not URL_ESTADO:
+        log("Falta configuración del motor EO (sin revelar valores).")
+        raise SystemExit(1)
+    salidas = {}
+    # El watchdog no consulta Wix ni espera a reportes: corta procesos al vencer
+    # cada lease aunque la petición HTTP principal esté bloqueada.
+    def vigilar():
+        while True:
+            try:
+                for s in tuple(salidas.values()):
+                    s.apagar_lease()
+            except RuntimeError:
+                pass
+            time.sleep(0.25)
+    threading.Thread(target=vigilar, daemon=True).start()
+
+    def terminar(*_):
+        for s in salidas.values():
+            s.detener()
+        raise SystemExit(0)
+    signal.signal(signal.SIGTERM, terminar)
+    signal.signal(signal.SIGINT, terminar)
+
+    while True:
+        try:
+            reconciliar_eo(salidas, pedir_eo(URL_SALIDAS))
+        except SinAutorizacion:
+            for s in salidas.values():
+                s.suspender("AUTORIZACION_VENCIDA")
+            salidas.clear()
+        except Exception:
+            # No iniciar/reintentar sin autorización fresca, no divulgar error.
+            pass
+        for s in salidas.values():
+            s.vigilar_lease()
+        time.sleep(min(5, max(1, INTERVALO)))
+
+
 if __name__ == "__main__":
-    main()
+    if PROTOCOLO_EO == "2":
+        main_eo()
+    elif PROTOCOLO_EO == "1":
+        main()
+    else:
+        raise SystemExit("Protocolo no soportado")
