@@ -636,6 +636,13 @@ body.cfcx-tv-fs .tv-superposiciones {
   <div class="product-actions"><button id="canalesBuy" class="product-buy" type="button" disabled><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h3l3 12h11l3-9H6M9 20h2m6 0h2"/></svg> Adquirir</button><span id="canalesMensaje" role="status" class="product-note"></span></div>
  </div>
 </article>
+<article class="cat-product" id="rtmpsProducto">
+ <div class="cat-product-top"><strong>TVD Salida RTMPS</strong><span id="rtmpsPlanEstado" role="status" aria-live="polite">Consultando disponibilidad…</span><button class="product-contract" data-compra-for="rtmpsComprar" data-compra-estado="rtmpsPlanEstado" type="button" hidden disabled>Contratar</button></div>
+ <div class="product-body"><ul><li>Retransmisión de la señal de tu canal digital</li><li>Destinos Facebook y YouTube</li><li>Requiere un canal digital propio</li></ul>
+ <p class="product-offer">$399 MXN mensuales · 14 días de prueba</p>
+ <div class="product-actions"><button id="rtmpsComprar" class="product-buy" type="button" disabled><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h3l3 12h11l3-9H6M9 20h2m6 0h2"/></svg> Adquirir</button><button type="button" class="product-trial" data-compra-for="rtmpsComprar" disabled>Iniciar prueba sin costo</button><button id="rtmpsVerificar" class="product-sub" type="button" disabled>Verificar disponibilidad</button><button id="rtmpsSuscripcion" class="product-sub" type="button" hidden>Ver suscripción</button></div>
+ </div>
+</article>
 <article class="cat-product" id="superProducto"><div class="cat-product-top"><strong>TVD Superposiciones</strong><span id="superPlanEstado" role="status">Consultando suscripción…</span><button class="product-contract" data-compra-for="superComprar" data-compra-estado="superPlanEstado" type="button" hidden disabled>Contratar</button></div><div class="product-body"><ul><li>Logotipos, textos, tickers y relojes sobre el monitor</li><li>Recursos y composiciones para todos los canales propios</li></ul><p class="product-offer">$69 MXN mensuales · 14 días de prueba</p><div class="product-actions"><button id="superComprar" type="button" class="product-buy" disabled><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h3l3 12h11l3-9H6M9 20h2m6 0h2"/></svg> Adquirir</button><button type="button" class="product-trial" data-compra-for="superComprar" disabled>Iniciar prueba sin costo</button><button id="superVerificar" type="button" class="product-sub">Verificar compra</button><button id="superAbrir" type="button" hidden>Gestionar</button></div></div></article></section>
 <p id="catStatus" class="cat-status" role="status" hidden></p>
 <section id="catalogPanel" class="cat-panel" aria-label="Catálogo privado" hidden>
@@ -693,7 +700,7 @@ body.cfcx-tv-fs .tv-superposiciones {
  </div>
 </div>
 </section></div></section>
-</div><footer class="footer"><span>Panel EO · v0.3.43</span><span>Powered by <strong>SCaD</strong></span><span>TVD · EO</span></footer></div><div id="toast" class="toast" role="status" hidden></div>
+</div><footer class="footer"><span>Panel EO · v0.3.44</span><span>Powered by <strong>SCaD</strong></span><span>TVD · EO</span></footer></div><div id="toast" class="toast" role="status" hidden></div>
 <script>/* ==========================================================
    App CFCX · Monitor TV
    - Modelo visual CPC v0.5.35: marco oscuro, identificación sobre imagen,
@@ -3032,7 +3039,7 @@ window.TVD_EDITOR_SUPERPOSICIONES={montar};
 })();
 
 </script><script>'use strict';
-const $=id=>document.getElementById(id),VERSION='0.2.14' /* interfaz v0.3.43: conserva protocolo */;
+const $=id=>document.getElementById(id),VERSION='0.2.14' /* interfaz v0.3.44: conserva protocolo */;
 let recibido=false,intentos=0;
 let estado='',empresa='',canales=[],listas=[],elementos=[],filas=[],catalogo=[],seleccion='',current='programacion',ocupado=false,secuencia=0,revision=0,timerToast,refresco,refrescoAudiencia,audienciaOcupada=false,fuenteVirtual=null,vistaRevision=0,programaTimer=null,ahoraParrilla=null,ahoraConsulta=0,ahoraOcupada=false,audienciaRegistro=null;
 let gestionCanal=null,gestionRevision=0,gestionTimer=null;
@@ -3069,7 +3076,7 @@ function rpc(metodo,args=[]){
  return entrada.tarea;
 }
 function enviarRPC(metodo,args){return new Promise((resolve,reject)=>{const id=String(++secuencia),timer=setTimeout(()=>{pendientes.delete(id);reject(Error('La operación tardó demasiado; actualiza para comprobar el resultado.'));},120000);pendientes.set(id,{resolve,reject,timer});enviar({tipo:'TVD_EO_CMD',id,metodo,args});});}
-function limpiar(){superLimpiar();driveContexto++;driveSession=null;cerrarCargaDrive();$('driveUploadForm').reset();playlistDraft=null;playlistRevision=null;lecturasPanel.clear();cargaSilenciosa=false;cargaVista=null;pintarCargaVista();parrillaDraft=null;parrillaRevision=null;cerrarAvisoGestion();progCerrarCanal();audLimpiar();catLimpiar();limpiarDistribucion();cerrarGestionCanal();if(audienciaRegistro){audienciaRegistro.destroy();audienciaRegistro=null;}revision++;clearInterval(programaTimer);programaTimer=null;ahoraParrilla=null;ahoraConsulta=0;ahoraOcupada=false;if($('logoDialog').open)$('logoDialog').close();clearInterval(refrescoAudiencia);refrescoAudiencia=null;audienciaOcupada=false;for(const id of ['audSimultaneos','audReproducciones','audTiempo'])$(id).textContent='—';clearInterval(refresco);refresco=null;for(const p of pendientes.values()){clearTimeout(p.timer);p.reject(Error('El contexto cambió.'));}pendientes.clear();canales=[];listas=[];filas=[];elementos=[];catalogo=[];seleccion='';$('nowTitle').textContent='Sin contenido al aire';$('nowDescription').textContent='';$('channel').replaceChildren();$('eoSelector').replaceChildren();cerrarEditor();monitor.actualizarCanales([]);$('tableBody').replaceChildren();}
+function limpiar(){superLimpiar();rtmpsLimpiar();driveContexto++;driveSession=null;cerrarCargaDrive();$('driveUploadForm').reset();playlistDraft=null;playlistRevision=null;lecturasPanel.clear();cargaSilenciosa=false;cargaVista=null;pintarCargaVista();parrillaDraft=null;parrillaRevision=null;cerrarAvisoGestion();progCerrarCanal();audLimpiar();catLimpiar();limpiarDistribucion();cerrarGestionCanal();if(audienciaRegistro){audienciaRegistro.destroy();audienciaRegistro=null;}revision++;clearInterval(programaTimer);programaTimer=null;ahoraParrilla=null;ahoraConsulta=0;ahoraOcupada=false;if($('logoDialog').open)$('logoDialog').close();clearInterval(refrescoAudiencia);refrescoAudiencia=null;audienciaOcupada=false;for(const id of ['audSimultaneos','audReproducciones','audTiempo'])$(id).textContent='—';clearInterval(refresco);refresco=null;for(const p of pendientes.values()){clearTimeout(p.timer);p.reject(Error('El contexto cambió.'));}pendientes.clear();canales=[];listas=[];filas=[];elementos=[];catalogo=[];seleccion='';$('nowTitle').textContent='Sin contenido al aire';$('nowDescription').textContent='';$('channel').replaceChildren();$('eoSelector').replaceChildren();cerrarEditor();monitor.actualizarCanales([]);$('tableBody').replaceChildren();}
 function canalActual(){return canales.find(x=>x.codigo===$('channel').value);}
 async function duracionArchivoCanal(archivo){
  const video=document.createElement('video');
@@ -3747,7 +3754,7 @@ async function cargar({silenciosa=false}={}){
   if(gestion)reflejarCanalGestion(gestion);
   pintarTabsGestion();
   if($('tab-'+current)?.hidden)catCambiarVista('canales');
-  progCargarPlan();superEstadoCompra();canalesCargar();await cargarVista({silenciosa,completa:true});pintarAhora();if(!silenciosa){limpiarIndicadorAudiencia();cargarAudiencia();}
+  progCargarPlan();superEstadoCompra();rtmpsEstadoCompra();canalesCargar();await cargarVista({silenciosa,completa:true});pintarAhora();if(!silenciosa){limpiarIndicadorAudiencia();cargarAudiencia();}
  }catch(e){if(turno===revision)notify(e.message);}finally{if(inicio&&cargaVista===inicio){cargaVista=null;pintarCargaVista();}if(turno===revision){cargaSilenciosa=false;ocupado=false;controles();}}
 }
 function limpiarIndicadorAudiencia(){
@@ -4637,7 +4644,7 @@ function consultarCatalogoPanel(){
  return entrada.consulta;
 }
 async function catCargarEstado(){const turno=catTurno,r=await rpc('catalogoEstado');if(turno!==catTurno)return;if(!r.habilitado)invalidarConsultaCatalogo();catModulo=r;catUIEstado();}
-async function catCargar(){if(current==='complementos'){progCargarPlan();superEstadoCompra();canalesCargar();try{await audCargarEstado();}catch(_){}}await catCargarEstado();if(current==='catalogo'&&catModulo.habilitado){const turno=catTurno,r=await consultarCatalogoPanel();if(turno!==catTurno)return;catRegistros=r.catalogo||[];catModulo=r.estado;catSeleccionados=new Set([...catSeleccionados].filter(id=>catRegistros.some(x=>x._id===id)));catPintar();}catUIEstado();}
+async function catCargar(){if(current==='complementos'){progCargarPlan();superEstadoCompra();rtmpsEstadoCompra();canalesCargar();try{await audCargarEstado();}catch(_){}}await catCargarEstado();if(current==='catalogo'&&catModulo.habilitado){const turno=catTurno,r=await consultarCatalogoPanel();if(turno!==catTurno)return;catRegistros=r.catalogo||[];catModulo=r.estado;catSeleccionados=new Set([...catSeleccionados].filter(id=>catRegistros.some(x=>x._id===id)));catPintar();}catUIEstado();}
 function catLimpiar(){canalesLimpiar();progLimpiarPlan();invalidarConsultaCatalogo();catTurno++;catModulo=null;catRegistros=[];catSeleccionados.clear();catElegidos.clear();catCandidatos=[];catPagina='';catOcupado=false;catSection='manage';catOrden={columna:'',direccion:1};catResultados=false;$('catMode').value='';$('catVideoUrls').value='';$('catVideoUrls').hidden=true;$('catSearch').value='';$('catRows').replaceChildren();$('catCandidates').replaceChildren();catRestablecerPlaylists();catUIEstado();}
 function catPintar(){
  const q=catNormalizarPlaylist($('catSearch').value);
@@ -5007,6 +5014,33 @@ function superMontar(){if(!superCompra?.habilitado||superEditorInst)return;super
 $('superComprar').onclick=()=>{if(superCompra?.puedeComprar)accion('COMPRAR_SUPERPOSICIONES');};
 $('superVerificar').onclick=superEstadoCompra;
 $('superAbrir').onclick=()=>$('tab-superposiciones').click();
+
+// Salida RTMPS: disponibilidad comercial por EO y canal VPS propio.
+// La autorización de compra y la disponibilidad del motor las determina el backend.
+let rtmpsCompra=null,rtmpsTurno=0,rtmpsPendiente=null;
+function rtmpsPintarCompra(mensaje){
+ const activo=rtmpsCompra?.habilitado===true;
+ const comprable=rtmpsCompra?.motorValidado===true&&rtmpsCompra?.elegible===true&&rtmpsCompra?.puedeComprar===true&&!activo;
+ $('rtmpsProducto').classList.toggle('subscribed',activo);
+ $('rtmpsPlanEstado').textContent=mensaje||rtmpsCompra?.estado||'Consultando disponibilidad…';
+ $('rtmpsComprar').hidden=activo;
+ $('rtmpsComprar').disabled=!comprable;
+ $('rtmpsSuscripcion').hidden=rtmpsCompra?.contratado!==true;
+ $('rtmpsVerificar').disabled=estado!=='AUTORIZADO'||!!rtmpsPendiente;
+}
+function rtmpsLimpiar(){rtmpsTurno++;rtmpsPendiente=null;rtmpsCompra=null;rtmpsPintarCompra();$('rtmpsVerificar').disabled=true;}
+async function rtmpsEstadoCompra(){
+ if(estado!=='AUTORIZADO'||rtmpsPendiente)return;
+ const turno=rtmpsTurno;
+ rtmpsPendiente=rpc('rtmpsCompraEstado');
+ rtmpsPintarCompra('Consultando disponibilidad…');
+ try{const r=await rtmpsPendiente;if(turno!==rtmpsTurno)return;rtmpsCompra=r;rtmpsPintarCompra();}
+ catch(_){if(turno===rtmpsTurno){rtmpsCompra=null;rtmpsPintarCompra('No se pudo verificar la disponibilidad');}}
+ finally{if(turno===rtmpsTurno){rtmpsPendiente=null;$('rtmpsVerificar').disabled=estado!=='AUTORIZADO';}}
+}
+$('rtmpsComprar').onclick=()=>{if(!$('rtmpsComprar').disabled&&!$('rtmpsComprar').hidden&&rtmpsCompra?.motorValidado===true)accion('COMPRAR_RTMPS');};
+$('rtmpsVerificar').onclick=rtmpsEstadoCompra;
+$('rtmpsSuscripcion').onclick=()=>accion('MIS_SUSCRIPCIONES');
 
 // Canales secundarios: estado comercial separado de la asignación manual.
 let canalesTurno=0,canalesTarea=null;
