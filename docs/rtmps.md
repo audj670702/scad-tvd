@@ -18,22 +18,22 @@ Plan Wix **TVD Salida RTMPS**: `7c0946c4-9d61-4668-9058-2c195a1c556d`, activo en
 | Velo Panel EO | v0.2.21 borrador en editor Wix; puente RPC, preparación y verificación de compra. Protocolo del mensaje HTML permanece 0.2.14 para compatibilidad. |
 | Motor recuperado | v1.0.0, sin modificación. |
 | HTML Panel EO | v0.3.43 observado en editor; fuente actual no recuperada; no modificado. |
-| CMS | `TVD_Salidas` existente; sin modificación. Se requiere crear/validar colecciones comerciales privadas indicadas abajo. |
+| CMS | `TVD_Salidas` existente; sin modificación. `TVD_RtmpsConfig` y `TVD_RtmpsSuscripciones` creadas y verificadas por API Wix, revisión 1, permisos ADMIN. |
 | VPS | Motor actual pendiente de recuperar/verificar; sin intervención. |
 
 El interruptor interno `RTMPS_MOTOR_VALIDADO=false` impide compra/activación desde el Panel durante preparación. No es una configuración de usuario. No cambiar a true hasta terminar interfaz, CMS, aislamiento del motor y pruebas operativas.
 
-### Colecciones previstas (no creadas)
-Permisos de lectura y escritura exclusivos de backend/administración.
+### Colecciones comerciales creadas y verificadas (25-12-2026, CDMX)
+Permisos CMS verificados: read, insert, update y remove = ADMIN. Se crearon colecciones vacías, sin escribir órdenes ni credenciales. Los cuatro campos de cada colección coinciden con el patrón de TVD Audiencia.
 - `TVD_RtmpsConfig`: _id EO; eoId, compraMemberId, compraToken (hash, no token original), compraDesde (fecha y hora).
 - `TVD_RtmpsSuscripciones`: _id orden Wix; eoId, buyerMemberId, planId y vinculadoEn (fecha y hora).
 - `TVD_Salidas`: reutilizar la colección existente y su lógica; definir identidad por canal/destino conforme al contrato verificado del VPS antes de escribir nuevos registros. No recuperar ni registrar filas de CMS con claves de transmisión en GitHub.
 
 ### Validaciones efectuadas
-Node `--check` sobre ambos archivos intervenidos; prueba aislada de elegibilidad, canal digital propio, exclusión virtual/CH00 y EO diferente, rechazo de compra mientras el motor no esté validado y exigencia de suscripción base. Lectura de regreso de ambos archivos en Wix coincide con el borrador. No se ejecutó compra, prueba real de transmisión ni publicación.
+Node `--check` sobre ambos archivos intervenidos; prueba aislada de elegibilidad, canal digital propio, exclusión virtual/CH00 y EO diferente, rechazo de compra mientras el motor no esté validado y exigencia de suscripción base. Lectura de regreso de ambos archivos en Wix coincide con el borrador. Se verificaron los esquemas y los permisos de las dos colecciones nuevas por consulta Wix tras crearlas; `TVD_Salidas` conserva su esquema y revisión. No se ejecutó compra, prueba real de transmisión ni publicación.
 
 ## Continuidad
 1. Recuperar HTML vigente y determinar cómo integrar la tarjeta/complemento del Panel sin retroceder otras funcionalidades.
 2. Recuperar script y configuración de retransmisión vigentes en VPS (sin secretos). Coordinar identidad de salida y contrato de estado con el backend existente, probar sin intervenir señal actual.
-3. Crear/validar colecciones privadas y completar operaciones de listar, guardar, iniciar, detener y estado de salidas propias por EO y canal. Reutilizar términos y motor RTMPS; verificar revocación de suscripción y seguridad de claves.
+3. Con las colecciones privadas ya creadas y validadas, completar operaciones de listar, guardar, iniciar, detener y estado de salidas propias por EO y canal. Reutilizar términos y motor RTMPS; verificar revocación de suscripción y seguridad de claves.
 4. Prueba controlada con canal digital autorizado y destino de prueba; verificar que la parrilla, el monitor y otras salidas no cambian. Solo entonces habilitar contratación y publicar con autorización.
