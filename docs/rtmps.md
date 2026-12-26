@@ -92,3 +92,13 @@ No necesaria al cierre. Restaurar copia v1.0 desde la ruta de respaldo, retirar 
 
 ### Pendiente operativo
 Prueba de emisión controlada con EO/canal digital propio, destino de prueba y clave ingresada por mecanismo protegido. Definir autorización puntual para prueba (sin desbloquear compra general ni permitir otras EOs), comprobar que el proveedor recibe audio/video, que el estado, fin y revocación funcionan y que HLS sigue operativo. Requerir autorización explícita para habilitar el complemento comercial después de probarlo.
+
+
+## 26-12-2026 — Activación piloto comercial CH02
+
+A solicitud del titular se publicó la habilitación de la tarjeta **TVD Salida RTMPS** en Complementos para Canal Foro CX (EO017 / CH02), manteniendo `RTMPS_MOTOR_VALIDADO=false` para la apertura general. El piloto valida la EO por ID CMS, estado y tipo de aplicación, y limita la operación y la autorización del trabajador a CH02 digital propio. No se altera la política de contratación por AdmPrincipal ni la verificación de suscripción base y complemento.
+
+- Backends publicados: `tvdSalidas.js` v1.1.1 y `tvdPanel.web.js` v2.7.17. Velo v0.2.22 y HTML v0.3.45 sin cambios.
+- Pruebas Node: simulación del piloto, otras EO bloqueadas, rol titular y aislamiento de registros/leases; 3 pruebas aprobadas. Sintaxis JS conforme. Los dos archivos fueron comparados íntegramente con su base en Wix y con el código modificado.
+- Vista previa: asistencia SYS puede consultar «Sin contratar» pero no contratar. Publicación Wix HTTP 200; en producción, Foro CX → Complementos muestra los botones «Contratar», «Adquirir» e «Iniciar prueba sin costo» habilitados para la sesión titular.
+- No se contrató un plan ni se configuró/inició una salida externa; el titular hará la prueba. No se intervino el VPS ni el trabajador instalado. No se habilitan otras EO hasta validar la emisión real.
