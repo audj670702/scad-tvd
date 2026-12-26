@@ -1,0 +1,19 @@
+[Unit]
+Description=CFCX Emisión · salidas Facebook / YouTube (RTMPS, sin recodificar)
+After=network-online.target cfcx-mediamtx.service
+Wants=network-online.target
+
+[Service]
+User=cfcx
+Group=cfcx
+EnvironmentFile=/etc/cfcx/cfcx.env
+ExecStart=/usr/bin/python3 -u /opt/cfcx/bin/cfcx-salidas
+Restart=always
+RestartSec=5
+KillMode=mixed
+TimeoutStopSec=15
+NoNewPrivileges=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target
