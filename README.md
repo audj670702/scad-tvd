@@ -12,6 +12,7 @@ Consultar [AGENTS.md](AGENTS.md), las [premisas generales SYS](https://github.co
 |---|---|
 | [wix/backend/tvdPanel.web.js](wix/backend/tvdPanel.web.js) | v2.7.15: borrador Wix guardado, no publicado. Base recuperable v2.7.14 en historial Git. |
 | [wix/pages/Panel_TVD_EO.js](wix/pages/Panel_TVD_EO.js) | v0.2.21: borrador Wix guardado, no publicado. Base v0.2.20 en historial. |
+| [wix/pages/Panel_TVD_EO.html](wix/pages/Panel_TVD_EO.html) | v0.3.44: borrador Wix guardado y verificado, tarjeta de Salida RTMPS bloqueada hasta validar el motor; v0.3.43 exacta recuperable en historial. |
 | [wix/backend/tvdSalidas.js](wix/backend/tvdSalidas.js) | v1.0.0: recuperado del editor Wix; motor histórico, sin cambios. |
 | [wix/backend/tvdSuperposiciones.js](wix/backend/tvdSuperposiciones.js) | v0.1.0: recuperado del editor Wix, referencia del patrón de complementos. |
 | [Salida RTMPS](docs/rtmps.md) | Alcance, contrato, avance y pasos pendientes. |
