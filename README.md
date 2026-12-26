@@ -15,6 +15,8 @@ Consultar [AGENTS.md](AGENTS.md), las [premisas generales SYS](https://github.co
 | [wix/pages/Panel_TVD_EO.html](wix/pages/Panel_TVD_EO.html) | v0.3.44: borrador Wix guardado y verificado, tarjeta de Salida RTMPS bloqueada hasta validar el motor; v0.3.43 exacta recuperable en historial. |
 | [wix/backend/tvdSalidas.js](wix/backend/tvdSalidas.js) | v1.0.0: recuperado del editor Wix; motor histórico, sin cambios. |
 | [wix/backend/tvdSuperposiciones.js](wix/backend/tvdSuperposiciones.js) | v0.1.0: recuperado del editor Wix, referencia del patrón de complementos. |
+| [vps/opt/cfcx/bin/cfcx-salidas](vps/opt/cfcx/bin/cfcx-salidas) | v1.0 (User-Agent), fuente exacta del trabajador Python vigente, KVM 2; servicio activo, sin cambios. |
+| [vps/etc/systemd/system/cfcx-salidas.service](vps/etc/systemd/system/cfcx-salidas.service) | Unidad systemd exacta del VPS vigente, guardada sin archivos de entorno ni secretos. |
 | [Salida RTMPS](docs/rtmps.md) | Alcance, contrato, avance y pasos pendientes. |
 
 Fuentes relevantes de Wix verificadas el 25-12-2026 (hora CDMX); no equivalen a una comprobación de publicación. La biblioteca se ampliará incrementalmente con fuentes internas vigentes, evitando múltiples copias y usando el historial de Git para recuperar versiones.
