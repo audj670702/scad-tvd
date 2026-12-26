@@ -19,7 +19,7 @@ Plan Wix **TVD Salida RTMPS**: `7c0946c4-9d61-4668-9058-2c195a1c556d`, activo en
 | Motor recuperado | v1.0.0, sin modificación. |
 | HTML Panel EO | v0.3.44 borrador guardado y verificado por reapertura en Wix. Tarjeta Salida RTMPS en Complementos, consulta de elegibilidad y contratación por EO. Fuente v0.3.43 original preservada en historial Git; no publicado. |
 | CMS | `TVD_Salidas` existente; sin modificación. `TVD_RtmpsConfig` y `TVD_RtmpsSuscripciones` creadas y verificadas por API Wix, revisión 1, permisos ADMIN. |
-| VPS | Motor actual pendiente de recuperar/verificar; sin intervención. |
+| VPS | Hostinger KVM 2 (`srv2056985.hstgr.cloud`, IPv4 `179.236.73.245`), Ubuntu 24.04 LTS, en ejecución. Motor RTMPS pendiente de recuperar/verificar; sin intervención. |
 
 El interruptor interno `RTMPS_MOTOR_VALIDADO=false` impide compra/activación desde el Panel durante preparación. No es una configuración de usuario. No cambiar a true hasta terminar interfaz, CMS, aislamiento del motor y pruebas operativas.
 
@@ -36,6 +36,9 @@ Permisos CMS verificados: read, insert, update y remove = ADMIN. Se crearon cole
 
 ### Validaciones efectuadas
 Node `--check` sobre ambos archivos intervenidos; prueba aislada de elegibilidad, canal digital propio, exclusión virtual/CH00 y EO diferente, rechazo de compra mientras el motor no esté validado y exigencia de suscripción base. Lectura de regreso de ambos archivos en Wix coincide con el borrador. Se verificaron los esquemas y los permisos de las dos colecciones nuevas por consulta Wix tras crearlas; `TVD_Salidas` conserva su esquema y revisión. Se comprobó sintaxis de los siete scripts del HTML, unicidad de los cinco IDs nuevos y en prueba aislada los controles bloqueados cuando el motor no está validado o el canal no es elegible, habilitación únicamente en estado permitido simulado y bloqueo tras reinicio de contexto. El componente HTML se volvió a abrir tras actualizarlo: texto íntegro idéntico al archivo del repositorio (379659 caracteres). No se verificó la interfaz autenticada en producción ni se ejecutó compra, prueba real de transmisión o publicación.
+
+### Identidad del VPS de señal (25-12-2026, CDMX)
+Verificada contra Hostinger hPanel y registro DNS A de `tvdigital.scad.mx`: `179.236.73.245` coincide con KVM 2 `srv2056985.hstgr.cloud`. El catálogo público `https://www.scad.mx/_functions/tvdCanales?hub=1` devuelve rutas HLS del dominio `tvdigital.scad.mx`; por ello corresponde al VPS actual de distribución de señal TVD. El KVM 1 no coincide con ese registro DNS; no se infiere su función ni si conserva código histórico. No se accedió a la consola ni se modificaron procesos. La ubicación y existencia del worker de retransmisión en ese servidor aún requieren verificación directa.
 
 ## Continuidad
 1. Recuperar HTML vigente e integrar tarjeta comercial: completado en borrador Wix v0.3.44 y repositorio privado.
