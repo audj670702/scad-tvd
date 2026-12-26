@@ -11,7 +11,7 @@ Plan Wix **TVD Salida RTMPS**: `7c0946c4-9d61-4668-9058-2c195a1c556d`, activo en
 - `post_tvdSalidaEstado` delega en `registrarEstadoVps(token, datos)` para reportar estado.
 - **Trabajador Python recuperado y verificado directamente en el VPS actual (KVM 2).** El contrato histórico identifica registros globalmente por destino y autoriza el token de canal de manera global; no basta para aislamiento multi-EO. Adaptar identificación por canal y destino y autenticar/autorizar el motor sin exponer claves ni sobrescribir registros de otro canal. Confirmar compatibilidad real antes de habilitar.
 
-## Estado registrado
+## Estado previo a la adaptación (histórico)
 | Capa | Versión / estado |
 |---|---|
 | Backend Panel EO | v2.7.15 borrador en editor Wix; guarda integración comercial y métodos `rtmpsCompraEstado`, `rtmpsCompraPreparar`, `rtmpsCompraVincular`, `rtmpsEstado` (no publicados). |
@@ -44,11 +44,33 @@ Verificada contra Hostinger hPanel y registro DNS A de `tvdigital.scad.mx`: `179
 
 - **63 (`srv1880063.hstgr.cloud`, KVM 1, `2.25.96.104`):** responsable indica que no se renovará; hPanel confirma vencimiento 04-01-2027 y renovación automática desactivada. En consola se identificó `/opt/revista-vps` y FFmpeg. No apareció el trabajador TVD en las rutas de aplicación usuales (`/opt`, `/usr/local`, `/etc/systemd/system`, `/srv`, `/home`, `/var/www`, `/root`) ni en búsquedas de `tvdSalidas`, `tvdSalidaEstado` o `rtmps://`; tampoco servicios de TVD/CFCX. Hay copias automáticas del 11, 18 y 25-12-2026, cuyo contenido no se inspeccionó. No restaurar ni renovar por esta tarea.
 - **85 (`srv2056985.hstgr.cloud`, KVM 2):** existencia y estado comprobados: `/opt/cfcx/bin/cfcx-salidas` (Python 188 líneas, 7579 bytes), `cfcx-salidas.service` activo/running y habilitado, unidad `/etc/systemd/system/cfcx-salidas.service` (429 bytes). Copia original `/root/cfcx-parche/salidas/cfcx-salidas` idéntica al instalado; paquete `/root/cfcx-parche/salidas/salidas.tgz` contiene el script y la unidad. No se consultaron variables efectivas ni claves ni estados de destinos.
-- [Trabajador exacto](../vps/opt/cfcx/bin/cfcx-salidas): SHA-256 `20994f21b87d958b7f3daedbe01f21742438efc0bfd51f42b3db9d4ed9e7cc19`. User-Agent `cfcx-salidas/1.0`. [Unidad exacta](../vps/etc/systemd/system/cfcx-salidas.service): SHA-256 `9c736c63055432111287047f8a1cfaccd82c767bbfef7f9b29ca31debc412909`. Se comprobaron archivos byte a byte con hash del VPS, sintaxis Python con AST y lectura de regreso en GitHub. `EnvironmentFile=/etc/cfcx/cfcx.env` se preserva por referencia; el archivo de entorno NO se copió, consultó ni almacenó.
+- [Trabajador exacto v1.0 (historial Git)](https://github.com/audj670702/scad-tvd/blob/main/vps/opt/cfcx/bin/cfcx-salidas) (la versión actual de la biblioteca es v1.1; recuperar v1.0 por su hash histórico): SHA-256 `20994f21b87d958b7f3daedbe01f21742438efc0bfd51f42b3db9d4ed9e7cc19`. User-Agent `cfcx-salidas/1.0`. [Unidad exacta](../vps/etc/systemd/system/cfcx-salidas.service): SHA-256 `9c736c63055432111287047f8a1cfaccd82c767bbfef7f9b29ca31debc412909`. Se comprobaron archivos byte a byte con hash del VPS, sintaxis Python con AST y lectura de regreso en GitHub. `EnvironmentFile=/etc/cfcx/cfcx.env` se preserva por referencia; el archivo de entorno NO se copió, consultó ni almacenó.
 - Contrato real: GET cada 3 segundos por defecto (`X-TVD-Token`), POST de estado por destino; toma RTMP local de MediaMTX y usa FFmpeg `-c copy`, salida FLV a URL/clave. Mantiene un proceso por destino fijo (Facebook y YouTube), no por canal y EO. Reconecta con espera incremental de hasta 30 segundos; cambia proceso al cambiar origen, URL, clave o sesión. En error de consulta mantiene procesos existentes. Adecuar identidad de salida, autorización, revocación y tratamiento seguro de errores de FFmpeg (pueden contener URL/clave) antes de activar el complemento. No instalar otro motor de señal; reutilizar el trabajador existente con pruebas aisladas. No se confirmó que una salida externa esté transmitiendo; el servicio activo no implica emisión.
 
-## Continuidad
+## Continuidad anterior (histórico)
 1. Recuperar HTML vigente e integrar tarjeta comercial: completado en borrador Wix v0.3.44 y repositorio privado.
 2. Recuperar trabajador y unidad: completado, fuente exacta respaldada en repositorio privado. Coordinar identidad de salida y contrato de estado con el backend existente, probar sin intervenir señal actual.
 3. Con las colecciones privadas ya creadas y validadas, completar operaciones de listar, guardar, iniciar, detener y estado de salidas propias por EO y canal. Reutilizar términos y motor RTMPS; verificar revocación de suscripción y seguridad de claves.
 4. Prueba controlada con canal digital autorizado y destino de prueba; verificar que la parrilla, el monitor y otras salidas no cambian. Solo entonces habilitar contratación y publicar con autorización.
+
+## Adaptación EO, protocolo v2 (25-12-2026 CDMX)
+
+**Estado:** código de desarrollo verificado en GitHub; aún no aplicado al editor Wix ni al sistema activo del VPS. El módulo sigue bloqueado por `RTMPS_MOTOR_VALIDADO=false`. No emitir, publicar, reiniciar el servicio ni cambiar el interruptor sin autorización y pruebas operativas.
+
+| Fuente | Versión preparada en GitHub | Entorno efectivo anterior |
+|---|---|---|
+| `wix/backend/tvdSalidas.js` | 1.1.0 | Wix 1.0.0 |
+| `wix/backend/tvdPanel.web.js` | 2.7.16 | Wix borrador 2.7.15 |
+| `wix/pages/Panel_TVD_EO.js` | 0.2.22 | Wix borrador 0.2.21 |
+| `wix/pages/Panel_TVD_EO.html` | 0.3.45 | Wix borrador 0.3.44 |
+| `vps/opt/cfcx/bin/cfcx-salidas` | 1.1, protocolo opcional v2 | VPS 85, v1.0 activo |
+
+- **CMS realizado:** colección privada `TVD_Salidas` ampliada aditivamente (revisión 18), sin alterar registros existentes ni sus permisos ADMIN. Campos: tipoRegistro, eoId, canalRegistroId, sesionId, topeSeg, modo, terminoEn, filaId, filaTitulo, filaVista, iniciadaEn, motivoFin, finalizadaEn, estadoVps, errorVps, desdeVps, reportadoVps. Identidad determinista de registros `EO_CFG`, `EO_CTRL`, `EO_EST` por EO, canal, destino. Las filas históricas no tienen eoId y se procesan por contrato v1.
+- **Panel EO:** listar, guardar, iniciar y detener (`rtmpsListar`, `rtmpsGuardar`, `rtmpsIniciar`, `rtmpsDetener`), propietario y canal digital elegible, plan complementario y suscripción base vigentes. Interfaz de gestión por canal, dos destinos, modos manual, tiempo y fin de contenido. No devolver clave al cliente. Solamente URLs RTMPS de los endpoints aprobados de Facebook/YouTube y fuentes del VPS TVD actual. Los estados dependen del reporte del proceso, no garantizan recepción externa.
+- **Motor:** conserva por defecto protocolo v1; v2 se selecciona explícitamente con `TVD_RTMPS_PROTOCOLO=2` y token dedicado `TVD_RTMPS_MOTOR_TOKEN` (variable de entorno VPS y secreto Wix del mismo nombre). No se creó ni leyó dicho secreto. El mismo trabajador usa FFmpeg y MediaMTX; procesos independientes por salida/sesión, copia de códecs, estado por progreso del proceso, vigilancia de permiso de corta duración y caducidad de autorización (20 s; caché comercial 15 s). V1 no accede a las nuevas filas. No se cambia el servicio systemd ni el motor principal. El modo v2 no procesa destinos históricos v1: confirmar que no haya salidas externas históricas activas antes de cambiar.
+- **Pruebas aisladas:** `node --test tests/rtmps-comercial.test.mjs tests/rtmps-eo.test.mjs` y `python3 tests/test_cfcx_salidas.py`, 2 suites Node y 3 casos Python aprobados; validación sintáctica JS/HTML/Python. Simulan CMS, permisos, red, proceso y reporte; no son prueba de emisión real ni del editor Wix. Se verificaron los hashes Git de los ocho archivos contra el código probado localmente.
+
+### Siguiente intervención
+1. Contrastar versiones vigentes de Wix, aplicar los cuatro archivos como borrador, verificar compilación y lectura; mantener el interruptor en falso. Con autorización, publicar primero el backend compatible, verificar señal principal y contrato v1.
+2. Preparar secreto dedicado por mecanismo seguro y configuración v2, conservar copia rollback v1 y confirmar ausencia de salidas históricas activas. Con autorización, instalar el trabajador en VPS 85 y reiniciar únicamente el servicio de salidas. Nunca tocar el VPS 63 ni reiniciar la señal principal.
+3. Autorizar prueba con EO y canal digital propio, destino/clave de prueba configurados de forma protegida. Verificar arranque, recepción externa, estado, parada, expiración y continuidad HLS/parrilla. No abrir compra comercial hasta validación funcional del motor y autorización de publicación.
