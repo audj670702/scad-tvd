@@ -29,7 +29,7 @@ export const MODOS = ['MANUAL', 'TIEMPO', 'CONTENIDO'];
 
 export function normalizarDestino(valor) {
   const d = texto(valor, 20).toLowerCase();
-  if (!DESTINOS[d]) throw new Error('DESTINO_INVALIDO');
+  if (!Object.prototype.hasOwnProperty.call(DESTINOS, d)) throw new Error('DESTINO_INVALIDO');
   return d;
 }
 
@@ -241,7 +241,7 @@ export function rutaRtmpEO(canal) {
   } catch (_) { return ''; }
 }
 export async function rtmpsCanalElegible(canal, contexto) {
-  return !!(canal?._id && /^CH\d{2,}$/.test(canal.codigo) && canal.codigo !== 'CH00' &&
+  return !!(typeof contexto === 'string' && contexto.trim() && canal?._id && /^CH\d{2,}$/.test(canal.codigo) && canal.codigo !== 'CH00' &&
     canal.tipo === 'VPS' && canal.activo !== false && canal.enteOperador === contexto &&
     rutaRtmpEO(canal) && (!canal.tvdContratoCanal || await tvdCanalComercialDisponible(canal)));
 }
