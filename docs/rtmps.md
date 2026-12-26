@@ -55,14 +55,14 @@ Verificada contra Hostinger hPanel y registro DNS A de `tvdigital.scad.mx`: `179
 
 ## Adaptación EO, protocolo v2 (25-12-2026 CDMX)
 
-**Estado:** código de desarrollo verificado en GitHub; aún no aplicado al editor Wix ni al sistema activo del VPS. El módulo sigue bloqueado por `RTMPS_MOTOR_VALIDADO=false`. No emitir, publicar, reiniciar el servicio ni cambiar el interruptor sin autorización y pruebas operativas.
+**Estado (26-12-2026 CDMX):** los cuatro archivos de Wix están integrados como borrador guardado, verificados tras reapertura contra GitHub. El trabajador v1.1 está preparado en GitHub, aún no instalado en el VPS activo. El módulo sigue bloqueado por `RTMPS_MOTOR_VALIDADO=false`. No emitir, publicar, reiniciar el servicio ni cambiar el interruptor sin autorización y pruebas operativas.
 
-| Fuente | Versión preparada en GitHub | Entorno efectivo anterior |
+| Fuente | Versión en GitHub | Estado verificado actual |
 |---|---|---|
-| `wix/backend/tvdSalidas.js` | 1.1.0 | Wix 1.0.0 |
-| `wix/backend/tvdPanel.web.js` | 2.7.16 | Wix borrador 2.7.15 |
-| `wix/pages/Panel_TVD_EO.js` | 0.2.22 | Wix borrador 0.2.21 |
-| `wix/pages/Panel_TVD_EO.html` | 0.3.45 | Wix borrador 0.3.44 |
+| `wix/backend/tvdSalidas.js` | 1.1.0 | Borrador Wix v1.1.0, no publicado |
+| `wix/backend/tvdPanel.web.js` | 2.7.16 | Borrador Wix v2.7.16, no publicado |
+| `wix/pages/Panel_TVD_EO.js` | 0.2.22 | Borrador Wix v0.2.22, no publicado |
+| `wix/pages/Panel_TVD_EO.html` | 0.3.45 | Borrador Wix v0.3.45, no publicado |
 | `vps/opt/cfcx/bin/cfcx-salidas` | 1.1, protocolo opcional v2 | VPS 85, v1.0 activo |
 
 - **CMS realizado:** colección privada `TVD_Salidas` ampliada aditivamente (revisión 18), sin alterar registros existentes ni sus permisos ADMIN. Campos: tipoRegistro, eoId, canalRegistroId, sesionId, topeSeg, modo, terminoEn, filaId, filaTitulo, filaVista, iniciadaEn, motivoFin, finalizadaEn, estadoVps, errorVps, desdeVps, reportadoVps. Identidad determinista de registros `EO_CFG`, `EO_CTRL`, `EO_EST` por EO, canal, destino. Las filas históricas no tienen eoId y se procesan por contrato v1.
@@ -71,6 +71,6 @@ Verificada contra Hostinger hPanel y registro DNS A de `tvdigital.scad.mx`: `179
 - **Pruebas aisladas:** `node --test tests/rtmps-comercial.test.mjs tests/rtmps-eo.test.mjs` y `python3 tests/test_cfcx_salidas.py`, 2 suites Node y 3 casos Python aprobados; validación sintáctica JS/HTML/Python. Simulan CMS, permisos, red, proceso y reporte; no son prueba de emisión real ni del editor Wix. Se verificaron los hashes Git de los ocho archivos contra el código probado localmente.
 
 ### Siguiente intervención
-1. Contrastar versiones vigentes de Wix, aplicar los cuatro archivos como borrador, verificar compilación y lectura; mantener el interruptor en falso. Con autorización, publicar primero el backend compatible, verificar señal principal y contrato v1.
+1. Los cuatro archivos ya se aplicaron y releyeron como borrador Wix; se contrastaron huellas normalizadas LF contra GitHub. HTML v0.3.45 visible en el editor y contenido completo de 391065 caracteres nuevamente leído. Velo y ambos backends recuperados tras reabrir editor. No se ejecutó compilación completa Wix, publicación ni prueba de usuario autenticado. Mantener interruptor falso. Próximo: validar compilación; con autorización, publicar el código compatible, verificar señal principal y contrato v1.
 2. Preparar secreto dedicado por mecanismo seguro y configuración v2, conservar copia rollback v1 y confirmar ausencia de salidas históricas activas. Con autorización, instalar el trabajador en VPS 85 y reiniciar únicamente el servicio de salidas. Nunca tocar el VPS 63 ni reiniciar la señal principal.
 3. Autorizar prueba con EO y canal digital propio, destino/clave de prueba configurados de forma protegida. Verificar arranque, recepción externa, estado, parada, expiración y continuidad HLS/parrilla. No abrir compra comercial hasta validación funcional del motor y autorización de publicación.
