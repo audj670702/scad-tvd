@@ -10,14 +10,15 @@ Consultar [AGENTS.md](AGENTS.md), las [premisas generales SYS](https://github.co
 
 | Fuente | Versión y estado verificado |
 |---|---|
-| [wix/backend/tvdPanel.web.js](wix/backend/tvdPanel.web.js) | v2.7.16 guardado y verificado en borrador Wix, no publicado. |
-| [wix/pages/Panel_TVD_EO.js](wix/pages/Panel_TVD_EO.js) | v0.2.22 guardado y verificado en borrador Wix, no publicado. |
-| [wix/pages/Panel_TVD_EO.html](wix/pages/Panel_TVD_EO.html) | v0.3.45 guardado y verificado en borrador Wix, no publicado. |
-| [wix/backend/tvdSalidas.js](wix/backend/tvdSalidas.js) | v1.1.0 guardado y verificado en borrador Wix, no publicado. |
+| [wix/backend/tvdPanel.web.js](wix/backend/tvdPanel.web.js) | v2.7.16 publicado y verificado el 26-12-2026 (módulo bloqueado hasta prueba de emisión). |
+| [wix/pages/Panel_TVD_EO.js](wix/pages/Panel_TVD_EO.js) | v0.2.22 publicado y verificado el 26-12-2026 (módulo bloqueado hasta prueba de emisión). |
+| [wix/pages/Panel_TVD_EO.html](wix/pages/Panel_TVD_EO.html) | v0.3.45 publicado y verificado el 26-12-2026 (módulo bloqueado hasta prueba de emisión). |
+| [wix/backend/tvdSalidas.js](wix/backend/tvdSalidas.js) | v1.1.0 publicado y verificado el 26-12-2026 (módulo bloqueado hasta prueba de emisión). |
 | [wix/backend/tvdSuperposiciones.js](wix/backend/tvdSuperposiciones.js) | v0.1.0: recuperado del editor Wix, referencia del patrón de complementos. |
-| [vps/opt/cfcx/bin/cfcx-salidas](vps/opt/cfcx/bin/cfcx-salidas) | v1.1 preparado en GitHub; fuente exacta v1.0 vigente en VPS 85 recuperable en historial; servicio activo, sin cambios. |
+| [vps/opt/cfcx/bin/cfcx-salidas](vps/opt/cfcx/bin/cfcx-salidas) | v1.1 instalado y activo en VPS 85, protocolo 2; autenticación comprobada, bloqueo comercial vigente. Fuente v1.0 respaldada. |
 | [vps/etc/systemd/system/cfcx-salidas.service](vps/etc/systemd/system/cfcx-salidas.service) | Unidad systemd exacta del VPS vigente, guardada sin archivos de entorno ni secretos. |
+| [Drop-in RTMPS v2](vps/etc/systemd/system/cfcx-salidas.service.d/90-tvd-rtmps-eo.conf) | Configuración de entorno aislado del servicio, sin valor de secreto. |
 | [Pruebas RTMPS](tests/) | Simulaciones Node/Python verificadas; no equivalen a emisión real. |
 | [Salida RTMPS](docs/rtmps.md) | Alcance, contrato, avance y pasos pendientes. |
 
-Fuentes relevantes de Wix verificadas el 26-12-2026 (hora CDMX); no equivalen a una comprobación de publicación. La biblioteca se ampliará incrementalmente con fuentes internas vigentes, evitando múltiples copias y usando el historial de Git para recuperar versiones.
+Wix publicado y VPS 85 actualizado el 26-12-2026 (hora CDMX), según verificaciones de la documentación técnica. La biblioteca se ampliará incrementalmente con fuentes internas vigentes, evitando múltiples copias y usando el historial de Git para recuperar versiones.
