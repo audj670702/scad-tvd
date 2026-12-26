@@ -7,7 +7,7 @@ const source=fs.readFileSync(new URL('../wix/backend/tvdSalidas.js',import.meta.
 const plan='7c0946c4-9d61-4668-9058-2c195a1c556d', motor='m'.repeat(48);
 const chan=(id,codigo,eo,extra={})=>({_id:id,codigo,enteOperador:eo,tipo:'VPS',activo:true,rutaHls:'https://tvdigital.scad.mx/cfcx/'+codigo+'/index.m3u8',tokenVps:'legacy-'+id,...extra});
 const c1=chan('c1','CH01','CTX1'),c2=chan('c2','CH02','CTX2'),c0=chan('c0','CH00','CTX1'),virt=chan('cv','CH03','CTX1',{tipo:'VIRTUAL'}),off=chan('off','CH04','CTX1',{activo:false});
-function entorno(gate) {
+function entorno(gate,piloto='') {
  const eo1={_id:'e1',app:'TVD',activo:true,codigoContexto:'CTX1'},eo2={_id:'e2',app:'TVD',activo:true,codigoContexto:'CTX2'};
  const tables={TVD_Salidas:[{_id:'legacy1',destino:'facebook',canalId:'CH01',activa:true,rtmpsUrl:'rtmps://legacy.example/rtmp',secretoClave:'legacy-only',iniciadaEn:new Date()}],
  TVD_Canales:[c1,c2,c0,virt,off],SCaD_EO:[eo1,eo2],TVD_RtmpsSuscripciones:[
@@ -16,7 +16,7 @@ function entorno(gate) {
  const db={query(col){let predicates=[],limit=100;const q={eq(k,v){predicates.push(x=>x[k]===v);return q},isEmpty(k){predicates.push(x=>x[k]==null||x[k]==='');return q},limit(n){limit=n;return q},async find(){const items=(tables[col]||[]).filter(x=>predicates.every(f=>f(x))).slice(0,limit).map(x=>structuredClone(x));return{items,hasNext:()=>false}}};return q},async save(col,item){const arr=tables[col]??(tables[col]=[]),i=arr.findIndex(x=>x._id===item._id);if(i<0)arr.push(structuredClone(item));else arr[i]=structuredClone(item);return structuredClone(item)},async update(col,item){assert(tables[col].some(x=>x._id===item._id));return this.save(col,item)},async insert(col,item){return this.save(col,item)}};
  const ctx=vm.createContext({wixData:db, Buffer, URL,createHash,randomUUID,timingSafeEqual,Date,
  COL:{SALIDAS:'TVD_Salidas',CANALES:'TVD_Canales',PARRILLA:'TVD_Parrilla'},OPC:{},texto:(v,n)=>String(v||'').slice(0,n).trim(),normalizarCodigo:x=>x,fechaValida:v=>v?new Date(v):null,calcularLineaDeTiempo:async()=>({filas:[],alAire:null}),getSecret:async()=>motor,tvdVigenciaEO:async()=>true,tvdCanalComercialDisponible:async()=>true,orders:{managementListOrders:async({buyerIds})=>({orders:[{_id:buyerIds[0]==='u1'?'o1':'o2',buyer:{memberId:buyerIds[0]},planId:plan,status:states.get(buyerIds[0]),endDate:new Date(Date.now()+600000)}]})},elevate:x=>x});
- vm.runInContext(source.replace(/^import .*;$/gm,'').replace(/^export \{ normalizarCodigo \};$/m,'').replace(/\bexport /g,'').replace('const RTMPS_MOTOR_VALIDADO = false','const RTMPS_MOTOR_VALIDADO = '+gate)+'\n;globalThis.api={rtmpsCanalElegible,validarUrlEO,rtmpsAccesoEO,listarSalidasEO,operarSalidaEO,salidasParaVps,registrarEstadoVps,comerciales};',ctx);
+ vm.runInContext(source.replace(/^import .*;$/gm,'').replace(/^export \{ normalizarCodigo \};$/m,'').replace(/\bexport /g,'').replace('const RTMPS_MOTOR_VALIDADO = false','const RTMPS_MOTOR_VALIDADO = '+gate).replace(/const RTMPS_PILOTO_EO = '[^']*'/,'const RTMPS_PILOTO_EO = '+JSON.stringify(piloto))+'\n;globalThis.api={rtmpsCanalElegible,validarUrlEO,rtmpsAccesoEO,listarSalidasEO,operarSalidaEO,salidasParaVps,registrarEstadoVps,comerciales};',ctx);
  return {api:ctx.api,tables,states};
 }
 const {api:a}=entorno(false);
@@ -64,3 +64,16 @@ states.set('u2','ACTIVE');api.comerciales.clear();
 r=await api.salidasParaVps(motor);assert.equal(r.salidas.find(s=>s.id===s2.id).activa,false,'no reanudar automáticamente tras revocación');
 assert.equal(tables.TVD_Salidas.filter(s=>s.tipoRegistro==='EO_CFG').length,2);
 console.log('OK: gate, elegibilidad, URL, aislamiento EO/canal/destino, credenciales, sesión, reporte, detener independiente, revocación sin reanudación.');
+
+const piloto=entorno(false,'e2');
+assert.equal((await piloto.api.salidasParaVps(motor)).habilitado,true);
+await assert.rejects(piloto.api.operarSalidaEO('e1',c1,'rtmpsGuardar',{}),/MOTOR_RTMPS_NO_VALIDADO/);
+await piloto.api.operarSalidaEO('e2',c2,'rtmpsGuardar',{destino:'youtube',rtmpsUrl:'rtmps://a.rtmps.youtube.com/live2',clave:'CLAVE_PILOTO',topeSeg:0,sesionId:''});
+await piloto.api.operarSalidaEO('e2',c2,'rtmpsIniciar',{destino:'youtube',modo:'MANUAL',sesionId:''});
+const otra=structuredClone(tables.TVD_Salidas.find(s=>s.tipoRegistro==='EO_CFG'&&s.eoId==='e1'));otra.activa=true;
+piloto.tables.TVD_Salidas.push(otra);
+const salidasPiloto=(await piloto.api.salidasParaVps(motor)).salidas;
+assert.equal(salidasPiloto.length,1);
+assert.equal(salidasPiloto[0].canalId,'CH02');assert.equal(salidasPiloto[0].activa,true);
+assert.equal((await piloto.api.registrarEstadoVps(motor,report)).ok,false);
+console.log('OK: piloto limitado a CH02/EO autorizada, aislamiento y bloqueo de otras EO.');
