@@ -20,5 +20,6 @@ Consultar [AGENTS.md](AGENTS.md), las [premisas generales SYS](https://github.co
 | [Drop-in RTMPS v2](vps/etc/systemd/system/cfcx-salidas.service.d/90-tvd-rtmps-eo.conf) | Configuración de entorno aislado del servicio, sin valor de secreto. |
 | [Pruebas RTMPS](tests/) | Simulaciones Node/Python verificadas; no equivalen a emisión real. |
 | [Salida RTMPS](docs/rtmps.md) | Alcance, contrato, avance y pasos pendientes. |
+| [Parrilla de programación y fuentes](docs/parrilla.md) | Revisión documental 28-12-2026: fuentes combinables, alcance Drive CH02, flujo de revisiones y vínculo con Programación pública. |
 
 Wix publicado y VPS 85 actualizado el 26-12-2026 (hora CDMX), según verificaciones de la documentación técnica. La biblioteca se ampliará incrementalmente con fuentes internas vigentes, evitando múltiples copias y usando el historial de Git para recuperar versiones.
