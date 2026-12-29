@@ -6,6 +6,10 @@ Biblioteca técnica y de código no público de TVD. El cliente PWA público per
 
 Consultar [AGENTS.md](AGENTS.md), las [premisas generales SYS](https://github.com/audj670702/scad-sys/blob/main/AGENTS.md) y la documentación del módulo. Contrastar la versión en repositorio con la efectiva en el entorno a intervenir.
 
+## Canales externos
+
+[Cierre de etapa inicial · 29-12-2026](docs/canales-externos.md): modelo, contrato CMS, inventario de siete canales activos HUB, criterios de uso y pendientes de contraste de fuentes Wix.
+
 ## Índice inicial
 
 | Fuente | Versión y estado verificado |
